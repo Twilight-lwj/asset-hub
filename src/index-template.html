@@ -1,0 +1,2569 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f6fa">
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+<title>资产管理中枢 v1.0.0</title>
+<style>
+/* =====================================================================
+   资产管理中枢 · UI 重构样式表
+   原则：
+   1) 只换「皮」不动「骨」—— 所有 id / class 契约、JS 渲染出的 DOM 结构一字不改；
+   2) 颜色全部走令牌（:root 变量），昼夜两套只改变量，不逐条重写；
+   3) --paper（页面底）与 --ink（正文色）的取值沿用旧版：Android 壳的
+      setSystemBars / meta theme-color 与之耦合，改了会让系统栏与页面底色脱节。
+   ===================================================================== */
+:root{
+  --ink:#12161d;                 /* 正文 / 前景（与系统栏取色耦合，勿改） */
+  --paper:#f4f6fa;               /* 页面底色（与系统栏取色耦合，勿改） */
+  --surface:#ffffff;             /* 卡片 / 弹层 / dock 的面 */
+  --surface-2:#f1f4f9;           /* 输入框 / 次级面 / 块状卡片 */
+  --surface-3:#e7ecf4;           /* 按压态 / 三级面 */
+  --edge:#e4e9f1;                /* 发丝线 */
+  --edge-strong:#cdd6e3;         /* 较强的线（竖线 / 分隔） */
+  --muted:#6a7484;               /* 次级文字 */
+  --accent:#2f6fed;              /* 主色：选中 / 主按钮 / 今日 */
+  --on-accent:#ffffff;
+  --accent-soft:#e8efff;         /* 主色淡底 */
+  --income:#159a62;              /* 收入（绿） */
+  --income-soft:#e2f5ec;
+  --violet:#6d5bd0;              /* 转账 / 还款 */
+  --violet-soft:#ece9fb;
+  --amber:#d9821f;               /* 报销 */
+  --amber-soft:#fdefdc;
+  --pos:#d63b3b;                 /* 正数 / 收入：红（中国习惯） */
+  --neg:#159a62;                 /* 负数 / 支出：绿 */
+  --warn:#d64545;                /* 唯一警示色：缺账户 / 删除 / 错误 */
+  --warn-soft:#fdecec;
+  --r-lg:16px;                   /* 面板 / 弹层 */
+  --r-md:12px;                   /* 卡片 / 区块 */
+  --r-sm:10px;                   /* 按钮 / 输入框 */
+  --r-frame:15px;                /* 面板 / dock 外框 */
+  --r-dock-btn:11px;             /* dock 内按钮 */
+  --ctl-h:36px;                  /* 输入控件统一高度（select 命中层与之同步） */
+  --shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px -14px rgba(16,24,40,.18);
+  --fs:clamp(13px,3.4vw,15px);   /* 全站基准字号 */
+  --fs-c:var(--fs);              /* 内容区字号（本版与基准一致） */
+  --flow-gap:8px;
+  --col-w:520px;                 /* 手机 / 小窗内容列上限 */
+  --dock-h:52px;                 /* 底部 dock 按钮高 */
+  --dock-gap:8px;                /* dock 离屏幕底的距离 */
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--paper);height:100%}
+body{
+  background:var(--paper);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","MiSans","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  font-size:var(--fs);line-height:1.4;
+  height:100vh;height:100dvh;overflow:hidden;margin:0;
+  /* 底部让位 = dock 高 52 + dock 内距 12 + 边框 2 + 离屏底 8 + 面板↔dock 呼吸 12 */
+  padding:0 10px calc(86px + env(safe-area-inset-bottom,0px));
+  display:flex;justify-content:center;
+  -webkit-text-size-adjust:100%;overscroll-behavior-y:contain;
+}
+/* 隐藏滑动条：页面 / 弹层仍可正常滚动 */
+html,body,.sheet,.app,.flow{scrollbar-width:none;-ms-overflow-style:none}
+::-webkit-scrollbar{width:0;height:0;display:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:active{transform:none}
+
+/* ---------- 应用外框：顶栏 / 面板 ---------- */
+.app{width:100%;max-width:var(--col-w);height:100%;display:flex;flex-direction:column;min-height:0;padding:10px 0 0;position:relative}
+
+/* ---------- 顶栏：设置 / 备份 / 恢复 / 明暗 / 新增账户 ---------- */
+.spacer{flex:1}
+/* 通用按钮：面 + 发丝边 + 小圆角；图标 + 文字横排 */
+.bx{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  height:36px;padding:0 10px;border:1px solid var(--edge);border-radius:var(--r-sm);
+  background:var(--surface);color:var(--ink);font-size:var(--fs);white-space:nowrap;
+  transition:background .15s,transform .1s;
+}
+.bx:active{background:var(--surface-2);transform:scale(.97)}
+.ico{width:16px;height:16px;flex:0 0 auto;display:inline-grid;place-items:center}
+.ico svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ico .ic-moon{display:none}
+html[data-theme="dark"] .ico .ic-sun{display:none}
+html[data-theme="dark"] .ico .ic-moon{display:block}
+/* 「明暗」：黑夜态用主色标出当前处于黑夜 */
+
+/* ---------- 主面板：卡片 ---------- */
+.panel{
+  background:var(--surface);border:1px solid var(--edge);border-radius:var(--r-frame);
+  box-shadow:var(--shadow);font-size:var(--fs-c);
+  display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden;
+}
+.cal,.datebar,.asset-summary{flex:0 0 auto}
+
+/* 日历抬头：月份胶囊 + 支出 / 收入 / 结余，四格等宽等大，箭头已取消 */
+.cal{padding:12px 10px 4px}
+/* 日期条：4 列网格，日期标签与三格 KPI 各占一列、间隔均分。
+   zone / kpi 用 contents 让内部按钮与 span 直接成为网格项。 */
+.datebar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-items:center}
+/* 记账抬头：不再跟日期条共用网格。flex-wrap 两行 ——
+   第一行「月标题（flex:1）+ 三键（右侧）」；第二行收/支/余（flex-basis:100% 换行）。 */
+.cal-head{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;min-width:0}
+.month-zone,.date-zone,.kpi{display:contents}
+/* 四枚胶囊同一套尺寸与字号：日期标签、支出、收入、结余等大等宽 */
+.month-label,.date-label,.kpi span{display:flex;align-items:center;justify-content:center;min-width:0;height:30px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;font-weight:600;letter-spacing:0;padding:0 4px;border-radius:8px;background:var(--surface-2);color:var(--ink);font-variant-numeric:tabular-nums}
+.kpi span{color:var(--muted)}
+.kpi span.pos{color:var(--pos)}
+/* —— 记账抬头专用：月标题 15px 纯文字，收/支/余 10px 无外框胶囊 ——
+   日期条 .datebar 里的日 KPI 仍沿用上面的胶囊样式，不受影响。 */
+#monthLabel{flex:1 1 auto;height:auto;min-width:0;padding:0;background:none;border:0;border-radius:0;justify-content:flex-start;text-align:left;font-size:15px;font-weight:700;letter-spacing:0;line-height:1.2;color:var(--ink)}
+#monthLabel:active{background:none;opacity:.65}
+#monthKpi{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:2px 12px;min-width:0}
+#monthKpi span{height:auto;padding:0;background:none;border:0;border-radius:0;justify-content:flex-start;font-size:10px;font-weight:600;letter-spacing:0;line-height:1.3;color:var(--muted)}
+#monthKpi span.pos{color:var(--pos)}
+#monthKpi span.neg{color:var(--neg)}
+.kpi span.neg{color:var(--neg)}
+/* 日格：9 列 × 4 行；有流水＝主色圆点，选中＝主色实心，今天＝主色描边。
+   筛选键与日期共用同一个 9 列网格：从 23 日左缘到 27 日右缘（第 5–9 列）均分，
+   30 后的第 4 列预留给 31。 */
+/* 日期网格：9 列 × N 行，按「日期行列显示」横向分页；一页一个 .day-page，
+   左右滑动（scroll-snap）切换下一时段。rows=4 时整月正好一页，与旧版布局一致。 */
+.cal-grid{display:block;margin-top:8px;min-width:0}
+.days{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none}
+.days::-webkit-scrollbar{display:none}
+.day-page{flex:0 0 100%;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px;
+  scroll-snap-align:start;scroll-snap-stop:always;align-content:start}
+/* 分页不再显示底部圆点（二行 / 四行一致） */
+.filter-bar{display:flex;gap:5px;flex:0 0 auto;min-width:0}
+.day{position:relative;height:32px;display:grid;place-items:center;font-size:.95em;border-radius:9px;color:var(--ink);font-variant-numeric:tabular-nums}
+.day:active{background:var(--surface-2)}
+.day.has{font-weight:600}
+.day.has::after{content:"";position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:var(--accent)}
+.day.sel{background:var(--accent);color:var(--on-accent);font-weight:700}
+.day.sel.has::after{background:var(--on-accent)}
+/* v1.1.4：当天有缺账户流水时圆点用警示红（选中态也保留红点） */
+.day.lack.has::after,.day.lack.sel.has::after{background:var(--warn)}
+.day.today:not(.sel){box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent);font-weight:700}
+/* 筛选栏：并进日历末行，两键在 23–27 这段宽度内等宽均分，选中高亮、长按取消 */
+.day.blank{pointer-events:none}
+/* 月末顺延的下月日期：弱化显示，点它跳到下月那天；首个前面加一道发丝线标出月份分界 */
+.day.next{color:var(--muted);font-weight:500;opacity:.62}
+.day.next.b1::before{content:"";position:absolute;left:-1px;top:7px;bottom:7px;width:1px;background:var(--edge-strong)}
+/* 选了顺延日（31 后面那个 1）时按正常的选中态显示，不再淡化 */
+.day.next.sel{opacity:1;font-weight:700}
+.fbtn{flex:1 1 0;min-width:0;height:34px;padding:0 20px;border-radius:9px;background:var(--surface-2);color:var(--muted);font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.fbtn:active{background:var(--surface-3)}
+.fbtn.on{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.fbtn.act{background:var(--accent);color:var(--on-accent);font-weight:700}
+.fbtn.act:active{background:var(--accent);transform:scale(.98)}
+/* 日期条：日期胶囊 + 当日支出 / 收入 / 结余（四格等宽） */
+/* 日期条：已去掉顶部分割线（与抬头之间只留留白） */
+.datebar{padding:4px 10px 8px;position:relative;background:var(--surface)}
+/* v1.1.4：日期条四格抬高到 34px（与记账三键同高），上移到与日期网 8px 间距 */
+.datebar .month-label,.datebar .date-label,.datebar .kpi span{height:34px}
+.hidden-picker{position:absolute;left:8px;bottom:2px;width:1px;height:1px;opacity:0;border:0;padding:0}
+
+/* ---------- 流水区：面板内唯一滚动容器 ---------- */
+.flow{min-height:0;padding:0 10px;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.flow-list{display:flex;flex-direction:column;gap:6px;padding:4px 0 10px}
+.flow-row{
+  display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;padding:9px 10px;margin:0;
+  border-radius:12px;background:var(--surface-2);align-items:center;cursor:pointer;
+}
+.flow-row + .flow-row{position:relative}
+.flow-row + .flow-row::before{content:none}   /* 独立卡片后不再需要行间发丝线 */
+.flow-row:active{background:var(--surface-3)}
+/* 徽标：按类型着色（data-type 由 rowHTML 写在行上） */
+.badge{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;font-size:.95em;font-weight:700;line-height:1;background:var(--surface-3);color:var(--ink)}
+.flow-row[data-type="income"] .badge{background:var(--income-soft);color:var(--income)}
+.flow-row[data-type="transfer"] .badge,
+.flow-row[data-type="repay"] .badge{background:var(--violet-soft);color:var(--violet)}
+.flow-row[data-type="reimburse"] .badge{background:var(--amber-soft);color:var(--amber)}
+/* v1.3.3：缺账户的流水条 —— 左侧警示竖条（inset box-shadow，不进盒模型，不挤动 grid）+
+   警示徽标 + 账户位警示字。判定来自记录本身，跨设备一致；--warn 仍是全站唯一警示色。 */
+/* v1.1.4：缺账户流水条改为账户/账本按键同款高亮（accent-soft 淡底 + accent 发丝边），不再用红色竖条 */
+.flow-row.lack{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.flow-row.lack:active{background:var(--accent-soft);transform:scale(.99)}
+.flow-row.lack .badge{border-color:var(--accent);color:var(--accent)}
+.flow-row.lack .badge{background:var(--accent-soft)}
+.flow-row.lack .line2 .r{color:var(--accent)}
+/* v1.1.8：两行各自独立成一排（左块 flex:1、右块 auto）。
+   旧版两行共用 2 列网格，右列被第二行账户串撑宽，第一行金额短留下的空白归右列，
+   优惠串被卡在左列边界截断；独立成排后每行的左块都能吃到本行右块以外的全部宽度。 */
+.body{display:flex;flex-direction:column;gap:1px;min-width:0}
+.line{display:flex;align-items:baseline;gap:8px;min-width:0}
+.line .l{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--flow-gap);min-width:0;font-size:9px;overflow-wrap:anywhere;line-height:1.3}
+.line .l .piece{white-space:nowrap}
+.line .l .piece:first-child{min-width:43px}
+/* v1.1.6：标签去胶囊、高亮字、9px；首字与分类同起点（首块 43px 槽） */
+.line2 .l .piece.tag{display:inline-block;max-width:calc(4em + 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:600;color:var(--accent)}
+/* v1.1.7：无标签占位符——一整条横线（23px = 11.5×2），左右贴齐两字边界，垂直居中于字行 */
+.line2 .l .piece.tag.holder{color:var(--muted);align-self:center;display:inline-flex;align-items:center;height:15px}
+.line2 .l .piece.tag.holder i{display:block;width:23px;height:3px;border-radius:1.5px;background:currentColor;font-style:normal;font-size:0;line-height:0}
+/* v1.1.7：无标签行的分类回到第一行（不再垂直居中），标签位改放横线占位符 */
+.line .l .piece.note{white-space:normal}
+.line .l .piece.adj{color:var(--muted)}
+.line .l .piece.sub{color:var(--muted)}
+/* 「不计入」小标：弱化为次级色，仍是正文大小 */
+.line .l .piece.nc{color:var(--muted);font-size:inherit;white-space:nowrap}
+.line .r{font-size:9px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+/* 第一行：分类（加粗）+ 调整项串（单行省略） */
+.line1 .l{flex-wrap:nowrap}
+.line1 .l .piece.cat{flex:0 0 auto;font-weight:600;font-size:11.5px}
+/* v1.1.5：调整项串与同行分类名字号统一（原写死 10px 在窄屏被省略号截断），允许换行完整显示 */
+.line1 .l .piece.adj{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px}
+.line1 .r .amt{font-weight:700;font-size:11.5px;font-variant-numeric:tabular-nums}
+.line1 .r .amt.pos{color:var(--pos)!important}
+.line1 .r .amt.neg{color:var(--neg)!important}
+.flow-row[data-type="income"] .line1 .amt{color:var(--income)}
+/* 第二行：时间 + 备注 + 账户，次级色、略小 */
+.line2 .l{font-size:10.5px;color:var(--muted)}
+.line2 .r{font-size:11.5px;color:var(--muted)}
+/* 标签：金额前的小胶囊，随金额长度浮动 */
+.line1 .r.has-tag{display:inline-flex;align-items:center;justify-content:flex-end}
+.line1 .r.has-tag .tag{display:inline-block;max-width:5.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;font-weight:500;color:var(--muted);background:var(--surface-2);padding:1px 7px;border-radius:8px}
+.line1 .r.has-tag .sep{color:var(--edge-strong);margin:0 3px}
+.line1 .r.has-tag .amt{font-variant-numeric:tabular-nums}
+.empty{padding:48px 8px;text-align:center;color:var(--muted);font-size:var(--fs-c)}
+
+/* ---------- 资产页（只读）：汇总卡 + 账户分组 ---------- */
+.asset-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px 10px}
+.asset-summary .card{background:var(--surface-2);border-radius:var(--r-md);min-width:0;padding:12px 8px;text-align:center;line-height:1.3}
+.asset-summary .card span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.asset-summary .card .lab{font-size:.8em;color:var(--muted)}
+.asset-summary .card .val{margin-top:4px;font-size:1.04em;font-weight:700;font-variant-numeric:tabular-nums}
+body.tab-asset .flow{padding:12px 10px}
+.asset-list{display:flex;flex-direction:column;gap:10px}
+.asset-group{background:var(--surface-2);border-radius:var(--r-md);overflow:hidden}
+.asset-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:9px 12px;font-size:var(--fs-c);align-items:baseline}
+.asset-row>span:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.asset-row.group{font-size:.82em;color:var(--muted);font-weight:600;padding:7px 12px 5px}
+.asset-item + .asset-item{border-top:1px solid var(--edge)}
+.asset-row.total{font-weight:700}
+.asset-item.credit .asset-row{border-bottom:0}
+/* 信贷账户：账户行下方「已用/额度」与「可用」 */
+.credit-meta{display:flex;justify-content:space-between;gap:8px;padding:0 12px 9px;font-size:.82em;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.25}
+.asset-item[data-acct]{cursor:pointer}
+.asset-item[data-acct]:active{background:var(--surface-3)}
+/* 长按高亮：主色淡底 + 左侧主色竖条（替代旧版中灰 #999） */
+.asset-item.hl{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.asset-item.hl .asset-row>span:last-child{color:var(--accent)}
+.asset-empty{padding:28px 8px;text-align:center;color:var(--muted);font-size:var(--fs-c)}
+/* 资产页两个分组末尾的「合计」行隐藏（数值口径不变，仍参与汇总与导出） */
+body.tab-asset .asset-row.subtotal{display:none}
+body.tab-asset .asset-group > .asset-item:last-child .asset-row,
+body.tab-asset .asset-group > .asset-item:last-child .credit-meta{border-bottom:0}
+
+/* ---------- 总览页：两组三卡 + 三块本年网格，整体渲进 .flow 随内容滚动 ---------- */
+body.tab-overview .flow{padding:12px 10px}
+.ov-cards{padding:0}
+.ov-cards + .ov-cards{margin-top:8px}
+.ov-heat{background:var(--surface-2);border-radius:var(--r-md);margin-top:10px;overflow:hidden}
+.ov-heat-head{display:flex;align-items:center;gap:6px;padding:10px 12px;font-size:var(--fs-c)}
+.ov-heat-year{font-size:.9em;color:var(--muted);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ov-sep{font-style:normal;color:var(--edge-strong);line-height:1}
+.ov-heat-title{font-weight:600;white-space:nowrap}
+.ov-heat-sum{margin-left:0;font-size:1.04em;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ov-heat-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.ov-cell{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 2px;border-top:1px solid var(--edge);border-right:1px solid var(--edge);font-size:var(--fs-c);line-height:1.2}
+.ov-cell:nth-child(6n){border-right:0}
+.ov-mo{white-space:nowrap;font-size:.76em;color:var(--muted)}
+.ov-val{font-size:.72em;font-weight:600;letter-spacing:-.01em;white-space:nowrap;font-variant-numeric:tabular-nums;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ov-val.pos{color:var(--pos)}
+.ov-val.neg{color:var(--neg)}
+.ov-heat-sum.pos{color:var(--pos)}
+.ov-heat-sum.neg{color:var(--neg)}
+.asset-summary .card .val.pos{color:var(--pos)}
+.asset-summary .card .val.neg{color:var(--neg)}
+
+/* ---------- 底部 dock：悬浮胶囊，四项等宽 ---------- */
+.bottombar{
+  position:fixed;left:50%;bottom:calc(var(--dock-gap) + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
+  width:min(calc(100% - 20px),var(--col-w));z-index:30;margin:0;
+  display:flex;justify-content:center;gap:4px;
+  background:var(--surface);border:1px solid var(--edge);border-radius:var(--r-frame);box-shadow:var(--shadow);
+  padding:6px;
+}
+.bottombar>button{
+  position:relative;flex:1 1 0px;min-width:0;height:var(--dock-h);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  border-radius:var(--r-dock-btn);color:var(--muted);font-size:.8em;font-weight:500;letter-spacing:.02em;
+  transition:background .15s,color .15s;
+}
+.bottombar>button .ico,.bottombar>button .ico svg{width:20px;height:20px}
+.bottombar>button:active{background:var(--surface-2)}
+.tab.active{background:var(--accent-soft);color:var(--accent);font-weight:700}
+
+/* ---------- 提示条 ---------- */
+.toast{
+  position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(10px);
+  background:#1f2937;color:#fff;padding:10px 16px;font-size:.9em;border-radius:8px;box-shadow:var(--shadow);
+  opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:99;white-space:nowrap;
+  max-width:calc(100% - 40px);overflow:hidden;text-overflow:ellipsis;
+}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ---------- 弹层：手机端自底部滑出的 bottom sheet；≥560px 居中对话框 ---------- */
+.sheet-mask{position:fixed;inset:0;background:rgba(15,23,42,.42);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}
+.sheet-mask.on{opacity:1;pointer-events:auto}
+.sheet{
+  position:fixed;left:50%;bottom:0;top:auto;width:100%;max-width:var(--col-w);max-height:92vh;max-height:92dvh;overflow-y:auto;
+  background:var(--surface);border:1px solid var(--edge);border-bottom:0;border-radius:20px 20px 0 0;
+  padding:0 16px calc(16px + env(safe-area-inset-bottom,0px));z-index:41;
+  visibility:hidden;transform:translate(-50%,100%);
+  transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility .3s;
+}
+.sheet.on{visibility:visible;transform:translate(-50%,0)}
+/* 标题行吸顶：长弹层（设置页）滚动时关闭键始终可点 */
+.sheet-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--surface);padding:12px 0 12px;margin-bottom:12px;font-size:1.06em;font-weight:700}
+/* 关闭键：原来是 30px 圆钮 + ×，现改为矩形胶囊 + 文本「关闭」，与页面里的 .bx 按钮同语言；
+   「清除」也用同一形状，两个键并排放在标题行右侧。 */
+.sheet-tools{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.sheet-close{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 12px;
+  border-radius:8px;font-size:.86em;font-weight:600;line-height:1;letter-spacing:.02em;
+  color:var(--muted);background:var(--surface-2);white-space:nowrap}
+.sheet-close:active{background:var(--surface-3)}
+/* 清除：主色淡底，只在筛选型弹层（账户 / 账本）出现；没有筛选时置灰不可点 */
+#pickerClear{color:var(--accent);background:var(--accent-soft)}
+#pickerClear[disabled]{opacity:.42;pointer-events:none}
+#pickerClear[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.sheet,.sheet-mask,.toast{transition:none}}
+
+/* 编辑模式：删除二次确认条 */
+.del-confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--warn-soft);color:var(--warn);border-radius:var(--r-sm);padding:10px;margin-bottom:12px;font-size:var(--fs)}
+.del-confirm span{flex:1;min-width:7em}
+.del-confirm button{border:1px solid currentColor;padding:6px 12px;border-radius:8px;font-size:var(--fs);white-space:nowrap;color:inherit;background:transparent}
+.del-confirm button:active{background:rgba(0,0,0,.06)}
+#delYes{background:var(--warn);border-color:var(--warn);color:#fff}
+
+/* ---------- 记账弹层 ---------- */
+.type-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}
+.type-row button{height:34px;border-radius:var(--r-sm);font-size:var(--fs);background:var(--surface-2);color:var(--muted);font-weight:500}
+.type-row button:active{background:var(--surface-3)}
+.type-row button.active{background:var(--accent);color:var(--on-accent);font-weight:700}
+/* 四行字段：3 字段行三等分、2 字段行二等分（第一行由 JS 按可见字段数设列） */
+.field-grid{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.frow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-width:0}
+.frow.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.fitem{display:block;min-width:0;position:relative}
+.flab{display:block;font-size:.78em;color:var(--muted);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fitem input,.fitem select{
+  display:block;width:100%;min-width:0;height:var(--ctl-h);padding:0 10px;
+  font:inherit;font-size:var(--fs);color:inherit;background:var(--surface-2);
+  border:1px solid transparent;border-radius:var(--r-sm);
+}
+.fitem input:focus,.fitem select:focus{outline:0;border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px var(--accent-soft)}
+.fitem select{text-overflow:ellipsis}
+.fitem select:disabled{opacity:.4}
+/* 日期列较窄，原生 date input 会被截断；改用短格式按钮 + 隐藏的原生选择器 */
+.date-btn{display:block;width:100%;min-width:0;height:var(--ctl-h);padding:0 10px;font:inherit;font-size:var(--fs);color:inherit;background:var(--surface-2);border:1px solid transparent;border-radius:var(--r-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.fitem .hidden-picker2{position:absolute;left:2px;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;display:block;pointer-events:none}
+.fitem .keypad-field{font-variant-numeric:tabular-nums;text-align:right;font-weight:700;font-size:1.05em}
+.fitem .keypad-field.active{border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px var(--accent-soft)}
+/* v1.1.7：原生 <select> 由系统绘制改不了，保留它作数据容器，点击交给透明命中层 → 网页弹层 */
+.fitem select{pointer-events:none}
+.sel-hit{position:absolute;left:0;right:0;bottom:0;height:var(--ctl-h);background:transparent;border:0;padding:0;cursor:pointer;z-index:1;outline:none}
+/* 备注行：备注 + 「不计入」勾选（仅支出 / 收入显示；隐藏时切回单列） */
+.note-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:10px}
+.note-line.no-nc{grid-template-columns:minmax(0,1fr)}
+.nc-item .nc-box{
+  display:flex;align-items:center;justify-content:center;gap:6px;height:var(--ctl-h);padding:0 10px;
+  border:1px solid transparent;border-radius:var(--r-sm);background:var(--surface-2);color:var(--muted);
+  font-size:var(--fs);white-space:nowrap;cursor:pointer;
+}
+.nc-item .nc-box input{display:inline-block;width:16px;height:16px;min-width:0;padding:0;margin:0;border:0;background:transparent;color:inherit;font:inherit;accent-color:var(--accent)}
+.nc-item .nc-box.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+/* 表达式行 + 数字键盘 */
+.expr-line{background:var(--surface-2);border-radius:var(--r-sm);padding:8px 12px;margin-bottom:12px;font-size:var(--fs);font-weight:600;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.keypad-wrap{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px}
+.numpad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.numpad button{height:46px;border-radius:12px;font-size:1.15em;font-weight:600;background:var(--surface-2)}
+.numpad button:active,.ops button:active,.opcol>.act:active{background:var(--surface-3);transform:scale(.97)}
+/* 右列：两行运算符 + 「再记 / 删除」+「保存」，两键拉伸到与键盘等高 */
+.opcol{display:grid;grid-template-rows:auto 1fr 1fr;gap:8px}
+.ops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ops button{height:46px;border-radius:12px;font-size:1.1em;font-weight:600;background:var(--accent-soft);color:var(--accent)}
+.ops button:active{background:var(--accent-soft)}
+.opcol>.act{width:100%;border-radius:12px;font-size:var(--fs);font-weight:700;background:var(--surface-2)}
+.opcol>.act.danger{background:var(--warn-soft);color:var(--warn)}
+#btnSave{background:var(--accent);color:var(--on-accent)}
+#btnSave:active{background:var(--accent)}
+/* 转账 / 还款：支出金额不得大于收入金额（2026-12-01） */
+.expr-line.bad{color:var(--warn);background:var(--warn-soft);font-weight:700}
+.keypad-field.invalid{box-shadow:inset 0 0 0 1px var(--warn);color:var(--warn)}
+.opcol>.act:disabled{opacity:.42;pointer-events:none}
+
+/* ---------- 紧凑选项弹层：层级高于记账 / 账户 / 设置 ---------- */
+.picker-mask{z-index:60}
+.sheet.picker{z-index:61;max-width:360px;max-height:none;overflow:visible;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+.picker-list{display:flex;flex-direction:column;gap:6px;max-height:min(46vh,340px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.picker-row{
+  display:flex;align-items:center;width:100%;flex:0 0 auto;height:44px;padding:0 14px;text-align:left;
+  border:1px solid var(--edge);background:var(--surface-2);color:var(--ink);border-radius:12px;
+  font:inherit;font-size:var(--fs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.picker-row:active{background:var(--surface-3)}
+.picker-row.cur{background:var(--accent-soft);color:var(--accent);border-color:var(--accent);font-weight:700}
+.picker-row.cur::after{content:"✓";margin-left:auto;padding-left:8px}
+
+/* ---------- 设置页：分类与标签 / 数据 / 坚果云 ---------- */
+/* ---------- 设置整页 ---------- */
+/* 占住 .flow 的位置，切到设置页时流水区隐藏、它显示；内容自己滚动。 */
+.setpage{display:none;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;padding:0 10px 10px}
+.setpage.on{display:block}
+.setpage-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;
+  background:var(--surface);padding:12px 0 10px;font-size:1.06em;font-weight:700}
+.set-tip{margin:0 0 10px;font-size:.88em;line-height:1.45;color:var(--muted)}
+.setpage-body .set-sec:first-child{margin-top:0}
+/* 设置页卡片本身就是 surface-2，输入框若沿用同样的底 + 透明描边会「看不出框」，
+   这里换成 surface 底 + edge 描边，恢复成一眼能认出的填写框 */
+.setpage .fitem input,.setpage .fitem select{background:var(--surface);border-color:var(--edge)}
+.setpage .fitem input:focus,.setpage .fitem select:focus{border-color:var(--accent)}
+/* 四张卡片（坚果云服务 / 明暗切换 / 添加账户 / 日期行列显示）压薄：上下内距与标题下距都收一档，
+   末行按钮不再留 margin-bottom，整卡从 ~98px 收到 ~80px */
+.set-sec{background:var(--surface-2);border-radius:var(--r-md);padding:10px 12px;margin-bottom:10px}
+.set-sec h3{margin:0 0 8px;font-size:1em;font-weight:700;line-height:1.35}
+.set-sec .set-btns:last-child{margin-bottom:0}
+.set-sec .set-tip{margin:8px 0 0}
+.set-group{margin-bottom:12px}
+.set-group:last-child{margin-bottom:0}
+.set-glab{display:block;font-size:.82em;color:var(--muted);margin-bottom:6px}
+.set-items{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;min-height:26px;align-items:center}
+.set-item{display:inline-flex;align-items:center;gap:4px;background:var(--surface);border:1px solid var(--edge);border-radius:8px;padding:3px 4px 3px 10px;font-size:.92em;max-width:100%}
+.set-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:8em}
+.set-empty{font-size:.85em;color:var(--muted)}
+.set-del{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:1.1em;line-height:1;color:var(--muted)}
+.set-del:active{background:var(--surface-3)}
+.set-add{display:flex;gap:8px}
+.set-add input{flex:1;min-width:0;height:var(--ctl-h);padding:0 10px;font:inherit;font-size:.92em;color:inherit;background:var(--surface);border:1px solid var(--edge);border-radius:var(--r-sm)}
+.set-add input:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.set-add button{border-radius:var(--r-sm);padding:0 14px;font-size:.92em;font-weight:600;background:var(--accent);color:var(--on-accent);white-space:nowrap}
+/* 胶囊按钮改成等宽网格：同一卡内均分，跨卡同宽 —— 「备份 / 恢复」与下方
+   「白天模式 / 黑夜模式」「资产账户 / 信贷账户」尺寸完全一致。 */
+.set-btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin-bottom:10px}
+/* 「日期行列显示」现在只有二行 / 四行两个键，直接用通用的等宽网格（与备份 / 恢复同宽） */
+.set-btns .bx{height:32px;padding:0 12px;font-size:.92em}
+/* 「清空数据」待确认态：警示色 */
+.set-btns .bx.on{background:var(--warn-soft);color:var(--warn);border-color:var(--warn);font-weight:700}
+.set-btns .bx.cur{background:var(--accent-soft);color:var(--accent);border-color:var(--accent);font-weight:700}
+/* 恢复来源选择框：两个按钮等宽、加大触控面积 */
+#restoreBtns{flex-wrap:nowrap;margin-bottom:12px}
+#restoreBtns .bx{flex:1;height:46px;font-weight:600}
+.ns-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 8px;margin-bottom:10px}
+.ns-status{font-size:.85em;line-height:1.45;white-space:pre-wrap;min-height:1.4em;color:var(--muted)}
+.ns-status.ok{color:var(--income)}
+.ns-status.err{color:var(--warn)}
+.ns-status.load{color:var(--accent)}
+
+/* ---------- 账户新增 / 修改弹层 ---------- */
+.acct-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 8px;margin-bottom:14px}
+.acct-actions{display:flex;align-items:center;gap:8px}
+.acct-actions .spacer{flex:1}
+.acct-actions .bx{height:40px;padding:0 16px;font-weight:600}
+.acct-actions .danger{color:var(--warn);background:var(--warn-soft);border-color:transparent}
+#aSave{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+
+/* ---------- 资产页：长按高亮的触摸约束 + 竖屏不滚动兜底 ---------- */
+.asset-item[data-acct]{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.tab-asset .flow{overflow:hidden;overscroll-behavior:none}
+body.tab-asset.asset-overflow .flow{overflow-y:auto}
+/* 视口太矮时（平板横屏、手机横屏）退回整页滚动，避免流水区被挤成一条缝（判据由 JS fitFrame 实测） */
+body.page-scroll{height:100dvh;overflow-y:auto;overscroll-behavior-y:contain}
+body.page-scroll .app{height:auto}
+body.page-scroll .panel{flex:0 0 auto}
+body.page-scroll .flow{overflow:visible}
+
+/* ---------- 矮屏紧凑模式：手机 ≤800px 高时压缩记账弹层，键盘与保存键尽量一屏可见 ----------
+   修复：此前阈值 700px 太低，720~780px 高的 WebView 用非紧凑排版（内容约 710px）
+   却被 max-height:92dvh 截到 665px，导致最后一行键盘与「保存」被切掉。 */
+@media (max-height:800px){
+  :root{--ctl-h:32px}
+  .sheet{max-height:96vh;max-height:96dvh}
+  .sheet-head{padding:8px 0 10px;margin-bottom:10px}
+  .type-row{margin-bottom:10px}
+  .type-row button{height:30px}
+  .field-grid{gap:6px;margin-bottom:8px}
+  .frow{gap:6px}
+  .flab{margin-bottom:3px}
+  .note-line,.expr-line{margin-bottom:8px}
+  .expr-line{padding:6px 12px}
+  .numpad button,.ops button{height:40px}
+  .keypad-wrap,.numpad,.ops,.opcol{gap:6px}
+}
+
+/* ===================== 暗色主题：只覆盖令牌 ===================== */
+html[data-theme="dark"]{
+  --ink:#e6edf3;
+  --paper:#0d1117;
+  --surface:#151b24;
+  --surface-2:#1b2230;
+  --surface-3:#242d3c;
+  --edge:#252d3b;
+  --edge-strong:#3a4556;
+  --muted:#8b95a7;
+  --accent:#6c9bff;
+  --on-accent:#0d1117;
+  --accent-soft:rgba(108,155,255,.16);
+  --pos:#ff6b6b;
+  --neg:#3ecf8e;
+  --income:#3ecf8e;
+  --income-soft:rgba(62,207,142,.14);
+  --violet:#a89bff;
+  --violet-soft:rgba(168,155,255,.16);
+  --amber:#f0a24a;
+  --amber-soft:rgba(240,162,74,.16);
+  --warn:#ff6b6b;
+  --warn-soft:rgba(255,107,107,.14);
+  --shadow:0 1px 2px rgba(0,0,0,.5),0 10px 30px -14px rgba(0,0,0,.8);
+  color-scheme:dark;
+  background:var(--paper);
+}
+html[data-theme="dark"] .sheet-mask{background:rgba(0,0,0,.6)}
+html[data-theme="dark"] .toast{background:#e6edf3;color:#0d1117}
+html[data-theme="dark"] .del-confirm button:active{background:rgba(255,255,255,.1)}
+html[data-theme="dark"] #delYes{color:#0d1117}
+
+/* ===================== 平板 / 桌面（≥560px）：左侧竖排导航栏 + 居中对话框 ===================== */
+@media (min-width:560px){
+  :root{
+    --fs:clamp(16px,1.6vw,19px);
+    --fs-c:var(--fs);
+    --pad-w:clamp(560px,calc(100vw - 200px),940px);   /* 内容列上限：随视口增长，封顶 860 */
+    --rail-w:76px;                    /* 左侧竖排导航栏宽 */
+    --ctl-h:36px;
+  }
+  body{padding:14px 18px 14px calc(var(--rail-w) + 32px)}   /* 右侧 18 = 原 10 + 原 UA 外边距 8 */
+  .app{max-width:var(--pad-w);padding:0}
+  /* 日期条在宽屏一行放得下；记账抬头保持两行（月标题 / 收支余） */
+  .datebar{flex-wrap:nowrap}
+  /* 抬头字号跟随 --fs 自适应放大：手机端锁定 15px / 10px（小屏不拥挤），
+     平板 / 桌面按根字号等比放大，与正文比例保持一致。 */
+  #monthLabel{font-size:1.06em}
+  #monthKpi{font-size:1em}   /* 抵掉 .kpi 的 .84em，避免 KPI 在宽屏反而变得更小 */
+  #monthKpi span{font-size:.72em}
+  .filter-bar .fbtn{font-size:.9em;height:36px}
+  .kpi{flex:1 1 0px;order:0;font-size:.84em}
+  .datebar .kpi{font-size:.84em}
+  /* dock：贴左的竖排悬浮栏 */
+  .bottombar{
+    left:14px;right:auto;top:14px;bottom:auto;transform:none;
+    width:var(--rail-w);max-width:none;
+    flex-direction:column;justify-content:flex-start;gap:6px;
+    border-radius:var(--r-frame);padding:8px;
+  }
+  .bottombar>button{flex:0 0 auto;width:100%;height:60px}
+  .bottombar>button .ico,.bottombar>button .ico svg{width:22px;height:22px}
+  /* 弹层：居中对话框 */
+  .sheet{
+    top:50%;bottom:auto;max-width:min(600px,92vw);max-height:88vh;
+    border-radius:20px;border-bottom:1px solid var(--edge);
+    padding:0 20px 20px;
+    transform:translate(-50%,-50%) translateY(16px);opacity:0;
+    transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .26s,visibility .26s;
+  }
+  .sheet.on{visibility:visible;transform:translate(-50%,-50%);opacity:1}
+  .sheet.picker{max-width:360px;padding-bottom:12px}
+  .sheet.picker.on{transform:translate(-50%,-50%)}
+  .numpad button,.ops button{height:44px}
+  .toast{left:calc(50% + var(--rail-w) / 2);bottom:28px}
+}
+/* 极窄屏（<=380px）KPI 再缩一档，避免金额被省略 */
+@media (max-width:380px){
+  .kpi,.datebar .kpi{font-size:.72em}
+}
+
+/* 修复：手续费禁用态 —— 灰字、禁用光标，样式上明确不可点 */
+.keypad-field:disabled{opacity:.42;cursor:not-allowed;-webkit-text-fill-color:var(--muted)}
+.fitem.fee-off .flab{opacity:.5}
+
+/* 合并：窄屏右列账户过长挤压备注换行（报销行被撑成三行）——第二行不换行、右列可收缩 */
+/* v1.1.8：网格列宽已由独立 flex 行取代；左块吃本行剩余宽度，右块按内容自适应。 */
+.line .l{flex:1 1 auto}
+.line .r{flex:0 0 auto}
+.line2 .l{flex-wrap:nowrap}
+.line2 .l .piece.note{flex:0 1 auto;min-width:0;white-space:nowrap}
+.line2 .r{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 本轮：调整项串前移贴近分类（首块 43→41px、gap 8→5px），备注同步对齐；
+   分类三字不折叠；流水条文字颜色深度统一为正文色 --ink（金额正负配色不受影响）。 */
+:root{--flow-gap:5px;--slot-w:41px}
+@media(min-width:560px){:root{--slot-w:59px}}  /* 宽屏字号 19px，三字分类 57px，槽宽同步放大防折叠 */
+.line .l .piece:first-child{min-width:var(--slot-w)}
+.line1 .l .piece.cat{flex:0 0 auto;white-space:nowrap;overflow:visible}
+.line .l .piece.adj,
+.line .l .piece.sub,
+.line .l .piece.nc,
+.line2 .l,.line2 .r{color:var(--ink)}
+</style>
+<script>
+/* v1.1.6：主题在样式解析后、首帧绘制前应用，避免暗色启动闪白。
+   本块只用 document / localStorage，不引用主脚本任何 const，独立成块不受 TDZ 影响。 */
+try { const _t = localStorage.getItem('amhub_v100_theme');
+  if(_t !== 'light') document.documentElement.setAttribute('data-theme','dark'); }
+catch(e) { document.documentElement.setAttribute('data-theme','dark'); }
+</script>
+<script>
+/* 演示数据：复现图1(8日)/图2(17日) */
+</script>
+</head>
+<body>
+<div class="app" data-app="资产管理中枢" data-version="1.0.0">
+  <!-- 顶栏已移除：备份 / 恢复 / 明暗 / 新增账户 全部并入设置页（dock 第 4 项） -->
+
+  <div class="panel">
+    <section class="asset-summary" id="assetSummary" hidden></section>
+    <section class="cal" id="cal">
+      <!-- 抬头：上排「2026年12月」(15px) + 右侧三键（账户 / 账本 / 记账），
+           下排收 / 支 / 余（10px 纯文字，无外框胶囊）。三键原来占日历下方一整行，已并入抬头右侧。 -->
+      <div class="cal-head">
+        <button class="month-label" id="monthLabel" title="点击选择月份">2026年12月</button>
+        <div class="filter-bar" id="filterBar">
+          <button class="fbtn" id="filterAccount" title="点选按账户筛选">账户</button>
+          <button class="fbtn" id="filterLedger" title="点选按收支账本筛选">账本</button>
+          <button class="fbtn act" id="btnAdd" title="记一笔">记账</button>
+        </div>
+        <div class="kpi" id="monthKpi"></div>
+      </div>
+      <div class="cal-grid">
+        <div class="days" id="days" aria-label="日期，左右滑动切换时段"></div>
+      </div>
+    </section>
+
+    <section class="datebar" id="dateBar">
+      <div class="date-zone">
+        <button class="date-label" id="dateLabel" title="点击选择日期">11月8日</button>
+      </div>
+      <div class="kpi" id="dayKpi"></div>
+      <input type="date" id="datePicker" class="hidden-picker" aria-label="选择账单日期">
+    </section>
+
+    <section class="flow" id="flow"></section>
+
+    <!-- 设置：与总览 / 账单 / 资产同级的整页，切换时替换流水区，不再从底部弹出 -->
+    <section class="setpage" id="settings" aria-label="设置">
+      <div class="setpage-head"><span>设置</span></div>
+      <div class="setpage-body" id="settingsBody"></div>
+    </section>
+  </div>
+
+  <!-- dock 四项 —— 总览 / 账单 / 资产 / 记账，四块等宽等高；
+       前三个是页签（.tab），最后一个是「记一笔」弹层入口（.plus，类名沿用）。
+       UI 重构：每项改为「图标 + 文字」竖排，「记账」为主色实心。
+       顺序与开屏页由 S.tab 决定：默认 'overview'。 -->
+  <div class="bottombar">
+    <button class="tab active" id="tabOv"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></span><span>总览</span></button>
+    <button class="tab" id="tabBill"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg></span><span>账单</span></button>
+    <button class="tab" id="tabAsset"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg></span><span>资产</span></button>
+    <button class="tab" id="tabSet" title="设置" aria-label="设置"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span><span>设置</span></button>
+  </div>
+  <!-- v1.2.9：页脚「资产管理中枢 v1.x.x」已移除（用户反馈占高度）。版本号仍可从 <title> 与
+       .app[data-version] 读到，导出 JSON 的 __ver 字段也照常写入，只是不再显示在页面上。 -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
+
+  <!-- 记账页：从下方弹出。四行字段 = 日期/分类/标签 → 返现/手续费 → 支出账户/收入账户 → 支出金额/收入金额 -->
+  <div class="sheet-mask" id="sheetMask"></div>
+  <section class="sheet" id="sheet" aria-label="记账">
+    <div class="sheet-head"><span id="sheetTitle">记一笔</span><button class="sheet-close" id="sheetClose" aria-label="关闭">关闭</button></div>
+    <!-- 编辑模式专用：删除前二次确认，避免误触 -->
+    <div class="del-confirm" id="delConfirm" hidden>
+      <span>确认删除这条流水？</span>
+      <button id="delYes">确认删除</button><button id="delNo">取消</button>
+    </div>
+    <div class="type-row" id="typeRow">
+      <button data-type="expense" class="active">支出</button>
+      <button data-type="income">收入</button>
+      <button data-type="transfer">转账</button>
+      <button data-type="repay">还款</button>
+      <button data-type="reimburse">报销</button>
+    </div>
+    <div class="field-grid" id="fieldGrid">
+      <div class="frow" id="rowMain">
+        <label class="fitem"><span class="flab">日期</span>
+          <button type="button" class="date-btn" id="fDateBtn">11月8日</button>
+          <input type="date" id="fDate" class="hidden-picker2" aria-label="选择记账日期">
+        </label>
+        <div class="fitem" id="fCatItem"><span class="flab">分类</span><select id="fCategory"></select><button type="button" class="sel-hit" data-sel="fCategory" data-title="分类" aria-label="选择分类"></button></div>
+        <div class="fitem" id="fTagItem"><span class="flab">标签</span><select id="fTag"></select><button type="button" class="sel-hit" data-sel="fTag" data-title="标签" aria-label="选择标签"></button></div>
+      </div>
+      <div class="frow" id="rowAdj">
+        <label class="fitem" id="fDiscountItem" hidden><span class="flab">优惠</span><input class="keypad-field" data-num="discount" id="fNumDiscount" readonly></label>
+        <label class="fitem" id="fCashbackItem"><span class="flab">返现</span><input class="keypad-field" data-num="cashback" id="fNumCashback" readonly></label>
+        <label class="fitem" id="fFeeItem"><span class="flab">手续费</span><input class="keypad-field" data-num="fee" id="fNumFee" readonly></label>
+      </div>
+      <div class="frow two">
+        <div class="fitem"><span class="flab">支出账户</span><select id="fFrom"></select><button type="button" class="sel-hit" data-sel="fFrom" data-title="支出账户" aria-label="选择支出账户"></button></div>
+        <div class="fitem"><span class="flab">收入账户</span><select id="fTo"></select><button type="button" class="sel-hit" data-sel="fTo" data-title="收入账户" aria-label="选择收入账户"></button></div>
+      </div>
+      <div class="frow two">
+        <label class="fitem" id="fAmountItem"><span class="flab">支出金额</span><input class="keypad-field" data-num="amount" id="fNumAmount" readonly></label>
+        <label class="fitem" id="fReimbursedItem"><span class="flab">收入金额</span><input class="keypad-field" data-num="reimbursed" id="fNumReimbursed" readonly></label>
+      </div>
+    </div>
+    <div class="note-line no-nc" id="noteLine"><label class="fitem"><span class="flab">备注</span><input type="text" id="fNote" maxlength="60" placeholder="选填"></label>
+      <label class="fitem nc-item" id="fNoCountItem" hidden><span class="flab">统计</span><span class="nc-box" id="fNoCountBox"><input type="checkbox" id="fNoCount"><span>不计入</span></span></label>
+    </div>
+    <div class="expr-line" id="exprLine">支出金额　0 = 0</div>
+    <div class="keypad-wrap">
+      <div class="numpad" id="numpad">
+        <button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button>
+        <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button>
+        <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
+        <button data-key=".">.</button><button data-key="0">0</button><button data-key="del">⌫</button>
+      </div>
+      <div class="opcol" id="opcol">
+        <div class="ops">
+          <button data-op="+">+</button><button data-op="-">-</button>
+          <button data-op="×">×</button><button data-op="÷">÷</button>
+        </div>
+        <button class="act" id="btnAgain">再记</button>
+        <button class="act" id="btnSave">保存</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- v1.1.5：顶部「恢复」先选来源，避免误覆盖；两种恢复都会覆盖本机数据 -->
+  <div class="sheet-mask" id="restoreMask"></div>
+  <section class="sheet" id="restoreSheet" aria-label="选择恢复来源">
+    <div class="sheet-head"><span>选择恢复来源</span><button class="sheet-close" id="restoreClose" aria-label="关闭">关闭</button></div>
+    <div class="set-btns" id="restoreBtns">
+      <button class="bx" data-restore="local">本地备份</button>
+      <button class="bx" data-restore="cloud">云端备份</button>
+    </div>
+    <p class="set-tip">本地备份：优先读取应用内固定备份区，尚无备份时才选择本机 JSON 文件；云端备份：从坚果云拉取最新备份。两种恢复都会覆盖本机全部账单与资产。</p>
+  </section>
+
+  <!-- 账户新增 / 修改弹层：资产页点击账户行或「+ 新增账户」打开 -->
+  <div class="sheet-mask" id="acctMask"></div>
+  <section class="sheet" id="acctSheet" aria-label="账户">
+    <div class="sheet-head"><span id="acctTitle">新增账户</span><button class="sheet-close" id="acctClose" aria-label="关闭">关闭</button></div>
+    <div class="acct-form">
+      <label class="fitem"><span class="flab">账户名称</span><input type="text" id="aName" maxlength="20" placeholder="必填"></label>
+      <div class="fitem"><span class="flab">账户类型</span><select id="aKind"><option value="asset">资产账户</option><option value="credit">信贷账户</option></select><button type="button" class="sel-hit" data-sel="aKind" data-title="账户类型" aria-label="选择账户类型"></button></div>
+      <label class="fitem"><span class="flab">当前余额</span><input type="text" id="aBalance" inputmode="decimal" placeholder="0.00"></label>
+      <label class="fitem" id="aLimitItem"><span class="flab">信用额度</span><input type="text" id="aLimit" inputmode="decimal" placeholder="留空 = 未设额度"></label>
+    </div>
+    <div class="acct-actions">
+      <button class="bx danger" id="aDel">删除账户</button>
+      <span class="spacer"></span>
+      <button class="bx" id="aCancel">取消</button>
+      <button class="bx" id="aSave">保存</button>
+    </div>
+  </section>
+
+  <!-- v1.1.7：紧凑选项弹层。点「支出账户」等下拉时走这里，不再弹系统全屏单选框；
+       层级高于记账/账户/设置弹层，因为选择器常在这些弹层内部被触发。 -->
+  <div class="sheet-mask picker-mask" id="pickerMask"></div>
+  <section class="sheet picker" id="pickerSheet" aria-label="选择选项">
+    <div class="sheet-head"><span id="pickerTitle">请选择</span><span class="sheet-tools"><button class="sheet-close" id="pickerClear" aria-label="清除筛选" hidden>清除</button><button class="sheet-close" id="pickerClose" aria-label="关闭">关闭</button></span></div>
+    <div class="picker-list" id="pickerList"></div>
+  </section>
+</div>
+
+<script>
+/* 数据来源：v1.1.0 起不再内嵌任何账单与资产，出厂即空数据。
+   全部数据统一存 localStorage['amhub_v100_db']，由导入 / 手动新增 / 记账 / 云恢复写入。
+   旧版 v1.0.0 的 amhub_v100_added 只在首次启动时迁移一次（用户自己记的流水不丢）。 */
+const DB_KEY = 'amhub_v100_db';
+const EMPTY_DB = __LEDGER_DATA__;
+const readJSON = (k, fb) => {
+  try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return (v === null || v === undefined) ? fb : v; }
+  catch(e){ return fb; }
+};
+const todayISO = () => {
+  const d = new Date();
+  return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+};
+/* 备份 / 导入的数据一律过这里：结构兜底 + 凭据剔除（坚果云账号密码绝不落浏览器） */
+function normalizeDB(d){
+  if(!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('备份格式不正确');
+  if(!Array.isArray(d.tx) && !Array.isArray(d.accounts)) throw new Error('不是资产管理中枢备份文件');
+  const base = JSON.parse(JSON.stringify(EMPTY_DB));
+  const o = Object.assign(base, d);
+  o.accounts = Array.isArray(o.accounts) ? o.accounts : [];
+  o.tx = Array.isArray(o.tx) ? o.tx : [];
+  if(!Array.isArray(o.accountTypes) || !o.accountTypes.length) o.accountTypes = base.accountTypes;
+  if(!o.categories || typeof o.categories !== 'object') o.categories = {};
+  if(!o.tags       || typeof o.tags       !== 'object') o.tags = {};
+  if(!o.settings   || typeof o.settings   !== 'object') o.settings = {};
+  /* v1.2.8：账户高亮 id 数组（settings.acctHl，沿用既有约定 v1.1.14 的键名）。
+     旧备份没有这一项 / 里面有脏值，一律收成合法字符串数组，避免旧数据一进来就炸。 */
+  o.settings.acctHl = Array.isArray(o.settings.acctHl)
+    ? o.settings.acctHl.filter(x => typeof x === 'string' && x) : [];
+  if(!o.meta       || typeof o.meta       !== 'object') o.meta = {};
+  delete o.settings.backup;
+  delete o.settings.nutstore;
+  delete o.nutstore;
+  o.tx.forEach((t, i) => { if(!t || !t.id) o.tx[i] = Object.assign({id:'i' + i + '_' + Math.random().toString(36).slice(2,6)}, t || {}); });
+  o.accounts.forEach((a, i) => { if(!a || !a.id) o.accounts[i] = Object.assign({id:'a' + i + '_' + Math.random().toString(36).slice(2,6)}, a || {}); });
+  return o;
+}
+let DB = (() => {
+  const saved = readJSON(DB_KEY, null);
+  if(saved){ try { return normalizeDB(saved); } catch(e){ /* 坏了就退回空数据 */ } }
+  const d = normalizeDB(EMPTY_DB);
+  const legacy = readJSON('amhub_v100_added', []);
+  if(Array.isArray(legacy) && legacy.length) d.tx = legacy;
+  const cfg = readJSON('amhub_v100_config', null);
+  if(cfg && typeof cfg === 'object'){
+    if(cfg.categories) d.categories = Object.assign({}, d.categories, cfg.categories);
+    if(cfg.tags)       d.tags       = Object.assign({}, d.tags, cfg.tags);
+  }
+  return d;
+})();
+function persistDB(){
+  try { localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
+  catch(e){ toast('本机存储不可用，改动仅本次有效'); }
+}
+
+const TYPE_NAME  = {expense:'支出',income:'收入',transfer:'转账',repay:'还款',reimburse:'报销'};
+const TYPE_BADGE = {expense:'支',income:'收',transfer:'转',repay:'还',reimburse:'报'};
+const isMove = t => t === 'transfer' || t === 'repay';
+const n = v => Number(v) || 0;
+const r2 = v => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
+const sum = (arr, f) => arr.reduce((a, x) => a + f(x), 0);
+const num = v => { const s = r2(v).toFixed(2).replace(/\.?0+$/, ''); return (s === '-0' || s === '') ? '0' : s; };
+const money = v => r2(v).toFixed(2);
+const signCls = v => v.charAt(0) === '-' ? ' neg' : v.charAt(0) === '+' ? ' pos' : '';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---- 统一口径（2026-12-01：支出金额走支出账户、收入金额走收入账户） ---- */
+function netOut(t){ return r2(n(t.amount) - n(t.discount) - n(t.cashback)); }      /* 支出净额 */
+function outOf(t){ return r2(n(t.amount) - n(t.off)); }                            /* 支出账户名义被扣 */
+/* 收入金额：优先 reimbursed；老 income 记录用 amount 兜底，双端老记录用 recv 兜底 */
+function incOf(t){
+  if(n(t.reimbursed)) return n(t.reimbursed);
+  if(t.type === 'income') return n(t.amount);
+  const v = t.recv;
+  return (v === null || v === undefined || v === '') ? n(t.amount) : n(v);
+}
+function recvOf(t){ return t.to ? incOf(t) : 0; }                                  /* 收入账户实际到账 */
+function reimNet(t){ return r2(incOf(t) - n(t.fee)); }                             /* 报销净回款 */
+/* v1.3.2：转账 / 还款 / 报销 要「支出账户 + 收入账户」两端才讲得清方向；缺一端时
+   流水条不再显示「支出→到账」区间（退化为单值）。v1.3.3 起同一张表也用于流水条高亮。 */
+const NEED_BOTH = {transfer:true, repay:true, reimburse:true};
+/* v1.3.3：这条流水是否「未填写完整账户」。
+   支出账户**不是必填项** —— 只填一端是合法业务状态，所以不在记账表单里催用户补齐；
+   只在流水条上做事后提醒。判定只读记录自身的 from / to，不写 localStorage、不设本机
+   状态：备份 / 导出 / 云恢复换到另一台设备，同一条记录照样高亮。 */
+function lackOf(t){ return !!NEED_BOTH[t.type] && (!t.from || !t.to); }
+/* v1.3.2：支出账户实际被扣 —— 与 balanceOf() 的借方逐项一致：
+   −(amount − off) + discount + cashback = −(amount − off − discount − cashback)。
+   旧版流水条拿 outOf()（只减 off）当支出侧，优惠 10 的还款 40 会显示成「40→50」。 */
+function paidOf(t){ return r2(n(t.amount) - n(t.off) - n(t.discount) - n(t.cashback)); }
+function diffOf(t){
+  if(!isMove(t.type)) return 0;
+  if(!t.from && t.to) return recvOf(t);
+  return r2(recvOf(t) - outOf(t));
+}
+/* 单笔对净资产的净影响，用于「支出 / 收入 / 结余」汇总
+   2026-12-01：支出金额走支出账户、收入金额走收入账户；
+   转账 / 还款的价差自动记优惠，故其净影响 = 返现 − 手续费；报销价差记收入。 */
+function deltaOf(t){
+  const amt = n(t.amount), inc = incOf(t);
+  switch(t.type){
+    case 'expense':   return r2(-amt + n(t.discount) + n(t.cashback));
+    case 'income':    return inc;
+    case 'transfer':
+    case 'repay':     return r2(inc - r2(amt - n(t.discount) - n(t.cashback)) - n(t.fee));
+    case 'reimburse': return r2(inc - amt - n(t.fee) + n(t.discount) + n(t.cashback));
+    default:          return 0;
+  }
+}
+function summaryOf(rows){
+  let inc = 0, exp = 0;
+  rows.forEach(t => { const d = deltaOf(t); if(d >= 0) inc = r2(inc + d); else exp = r2(exp - d); });
+  return {exp, inc, bal:r2(inc - exp)};
+}
+/* v1.3.4：「不计入」——只有支出 / 收入可标记（用户 2026-11-11 确认）。
+   剔除范围只有月 / 日的「支出·收入·结余」三格；账户余额 balanceOf() 照常按真实
+   资金增减，资产页三张卡片也一分不动。
+   标记写进记录自身的 noCount，随 dataForSync() 深拷贝进本地备份 / 导出 / 坚果云，
+   换设备恢复后同一笔照样不计入 —— 不写本机状态、不需要迁移旧备份：
+   老记录没有这个字段时恒为计入，读侧兜底即可。 */
+const NO_COUNT_TYPES = {expense:true, income:true};
+function counted(t){ return !(NO_COUNT_TYPES[t.type] && !!t.noCount); }
+function statsRows(rows){ return rows.filter(counted); }
+function kpiHTML(s){
+  const cell = (txt, v) => '<span' + (v > 0 ? ' class="pos"' : v < 0 ? ' class="neg"' : '') + '>' + txt + '</span>';
+  return cell('支出' + (s.exp > 0 ? '-' : '') + num(s.exp), -s.exp)
+       + cell('收入+' + num(s.inc), s.inc)
+       + cell('结余' + num(s.bal), s.bal);
+}
+/* 账户余额：支出金额从支出账户扣、收入金额进收入账户，两端互不串账 */
+function balanceOf(a){
+  let b = n(a.opening);
+  const hit = (t, side) => {
+    const rid = t[side + 'Id'] || '';
+    return rid ? rid === a.id : (t[side] || '') === a.name;
+  };
+  for(const t of DB.tx){
+    const amt = n(t.amount), inc = incOf(t);
+    /* 支出金额走支出账户 */
+    if(hit(t,'from')){
+      if(t.type === 'expense' || t.type === 'reimburse'){
+        b -= amt; b += n(t.discount) + n(t.cashback);
+      } else if(isMove(t.type)){
+        b -= r2(amt - n(t.discount) - n(t.cashback));
+      }
+    }
+    /* 收入金额走收入账户 */
+    if(hit(t,'to') && (t.type === 'income' || t.type === 'reimburse' || isMove(t.type))){
+      b += inc - n(t.fee);
+    }
+  }
+  return r2(b);
+}
+
+/* ---- 状态 ---- */
+const LAST_DATE = DB.tx.map(t => t.date).filter(Boolean).sort().slice(-1)[0] || todayISO();
+/* v1.3.7：S.tab 多出 'overview'，且作为开屏页的默认值（用户要求「总览设为开屏页」）。 */
+/* v1.4.0：v1.3.9 的「当前指标」状态位一并删除 —— 总览页不再分层，
+   三块本年网格与卡片同属一页，没有「当前在看哪个指标」这种状态可记。 */
+const S = {date:LAST_DATE, month:LAST_DATE.slice(0,7), tab:'overview', filter:{account:'', ledger:''}};
+const $ = id => document.getElementById(id);
+const pad2 = x => String(x).padStart(2,'0');
+const daysInMonth = m => new Date(Number(m.slice(0,4)), Number(m.slice(5,7)), 0).getDate();
+const monthLabel = m => m.slice(0,4) + '年' + Number(m.slice(5,7)) + '月';
+const dateLabel = d => Number(d.slice(5,7)) + '月' + Number(d.slice(8,10)) + '日';
+const shiftDate = (d, k) => {
+  const dt = new Date(d + 'T00:00:00');
+  dt.setDate(dt.getDate() + k);
+  return dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate());
+};
+const shiftMonth = (m, k) => {
+  const dt = new Date(Number(m.slice(0,4)), Number(m.slice(5,7)) - 1 + k, 1);
+  return dt.getFullYear() + '-' + pad2(dt.getMonth() + 1);
+};
+/* 顺延日临时选中（S.peek）：点「31 后面的 1」时只把这一天选中（下方流水 / 日期条 / 当日收支跟着换），
+   不碰 S.month，所以日历还停在原来的 31/1 位置；下一次正常选日期（setDate）自动退出。 */
+function peekDate(iso){
+  const box = $('days'), w = Math.max(1, box ? box.clientWidth : 1);
+  S.peekPage = box ? Math.round(box.scrollLeft / w) : 0;
+  S.peek = true;
+  S.date = iso;
+  $('datePicker').value = iso;
+  renderAll();
+}
+function setDate(d){
+  S.peek = false; S.peekPage = null;   /* 正常切日期：退出顺延日的临时选中 */
+  S.date = d;
+  S.month = d.slice(0,7);
+  $('datePicker').value = d;
+  renderAll();
+}
+function setMonth(m){
+  const day = Math.min(Number(S.date.slice(8,10)), daysInMonth(m));
+  setDate(m + '-' + pad2(day));
+}
+
+/* ---- 渲染 ---- */
+/* 筛选：账户＝资产账户名命中 from/to；账本＝交易类型。
+   状态挂在 S.filter，切日 / 切月一律不清空，跨日期持续生效。 */
+const LEDGER_TYPES = [
+  {v:'expense', t:'支出账本'}, {v:'income', t:'收入账本'},
+  {v:'transfer', t:'转账账本'}, {v:'repay', t:'还款账本'}, {v:'reimburse', t:'报销账本'}
+];
+function filteredTx(list){
+  let out = list;
+  if(S.filter.account) out = out.filter(t => t.from === S.filter.account || t.to === S.filter.account);
+  if(S.filter.ledger)  out = out.filter(t => t.type === S.filter.ledger);
+  return out;
+}
+/* 账户 / 账本键：文案恒定（不再显示筛选到的名称），只用 .on 高亮表示「已筛选」，
+   具体筛的是谁放到 title 里，长按仍然取消。这样两键宽度固定，抬头不会被长账户名撑变形。 */
+function renderFilterBar(){
+  const a = $('filterAccount'), l = $('filterLedger');
+  if(!a || !l) return;
+  a.textContent = '账户';
+  a.classList.toggle('on', !!S.filter.account);
+  a.title = S.filter.account ? '已筛选：' + S.filter.account : '点选按账户筛选';
+  const lt = LEDGER_TYPES.find(x => x.v === S.filter.ledger);
+  l.textContent = '账本';
+  l.classList.toggle('on', !!S.filter.ledger);
+  l.title = lt ? '已筛选：' + lt.t : '点选按收支账本筛选';
+}
+function setFilter(kind, v){ S.filter[kind] = v || ''; renderAll(); }
+function renderAll(){ renderFilterBar(); renderHead(); renderDays(); renderFlow(); }
+
+function renderHead(){
+  $('monthLabel').textContent = monthLabel(S.month);
+  $('dateLabel').textContent = dateLabel(S.date);
+  $('datePicker').value = S.date;
+  $('monthKpi').innerHTML = kpiHTML(summaryOf(statsRows(filteredTx(DB.tx).filter(t => t.date.slice(0,7) === S.month))));
+  $('dayKpi').innerHTML = kpiHTML(summaryOf(statsRows(filteredTx(DB.tx).filter(t => t.date === S.date))));
+}
+
+/* 日期行列：只提供 2 行 / 4 行两种（一行太挤、三行不上不下，已从设置里移除），
+   存在 DB.settings.calRows（沿用 acctHl 的既有约定），默认 4 行＝整月一屏。
+   老数据里存过 1 或 3 的一律归到 4，避免出现设置里没有的档位。 */
+function calRowsOf(){
+  const n = DB.settings && Number(DB.settings.calRows);
+  return n === 2 ? 2 : 4;
+}
+function setCalRows(n){
+  if(!DB.settings || typeof DB.settings !== 'object') DB.settings = {};
+  DB.settings.calRows = n === 2 ? 2 : 4;
+  persistDB();
+  renderSettings();     /* 刷新「日期行列显示」卡里的选中态 */
+  renderDays();
+}
+function renderDays(){
+  const total = daysInMonth(S.month);
+  const withData = new Set(filteredTx(DB.tx).filter(t => t.date.slice(0,7) === S.month).map(t => Number(t.date.slice(8,10))));
+  /* v1.1.4：当天有未填写完整账户的流水 → 日期下方红点（与蓝色普通流水点区分） */
+  const withLack = new Set(filteredTx(DB.tx).filter(t => lackOf(t) && t.date.slice(0,7) === S.month).map(t => Number(t.date.slice(8,10))));
+  const today = new Date();
+  const todayStr = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
+  let html = '';
+  for(let d = 1; d <= total; d++){
+    const iso = S.month + '-' + pad2(d);
+    const cls = ['day'];
+    if(withData.has(d)) cls.push('has');
+    if(withLack.has(d)) cls.push('lack');
+    if(iso === S.date) cls.push('sel');
+    if(iso === todayStr) cls.push('today');
+    html += '<button class="' + cls.join(' ') + '" data-day="' + d + '"'
+          + ' title="' + iso + (withData.has(d) ? '（有流水）' : '') + (withLack.has(d) ? '（有未填写完整账户的流水）' : '') + '">' + d + '</button>';
+  }
+  /* 月末后面直接接下一个月的日期，把 9 列的最后一行填满，不再留空格：
+     31 天补 5 个（1–5）、30 天补 6 个、28 天补 8 个；点这些日期直接跳到下月那天。 */
+  const fill = Math.ceil(total / 9) * 9 - total;
+  const ym = S.month.split('-').map(Number);
+  const nextMonth = ym[1] === 12 ? (ym[0] + 1) + '-01' : ym[0] + '-' + pad2(ym[1] + 1);
+  for(let d = 1; d <= fill; d++){
+    const iso = nextMonth + '-' + pad2(d);
+    /* 这一格正是当前选中日时（临时选中了「31 后面的 1」）跟着高亮 */
+    const on = iso === S.date;
+    html += '<button class="day next' + (d === 1 ? ' b1' : '') + (on ? ' sel' : '') + '" data-jump="' + iso
+          + '" title="' + iso + '（下月）">' + d + '</button>';
+  }
+  /* 按「日期行列显示」切成若干时段：每页 9 列 × rows 行，一页放不下就横向分页。
+     rows=4 → 36 格一页放满，行为与旧版完全一致；rows=1/2/3 → 每页 9/18/27 格，
+     左右滑动（或点底部圆点）切换下一时段，整月日期始终都在 DOM 里。 */
+  const per = calRowsOf() * 9;
+  const cells = [];
+  html.replace(/<button[\s\S]*?<\/button>/g, m => { cells.push(m); return m; });
+  const pages = Math.max(1, Math.ceil(cells.length / per));
+  let paged = '';
+  for(let p = 0; p < pages; p++){
+    paged += '<div class="day-page">' + cells.slice(p * per, (p + 1) * per).join('') + '</div>';
+  }
+  const box = $('days');
+  box.innerHTML = paged;
+  box.querySelectorAll('[data-day]').forEach(b => {
+    b.addEventListener('click', () => setDate(S.month + '-' + pad2(Number(b.dataset.day))));
+  });
+  box.querySelectorAll('[data-jump]').forEach(b => {
+    /* 顺延日不走 setDate：只切选中日，日历不动 */
+    b.addEventListener('click', () => peekDate(b.dataset.jump));
+  });
+  /* 选中日期落在哪一页就把哪一页滚到位（换月 / 改行数后不会停在空白页） */
+  syncDaysScroll();
+}
+
+/* 把「选中日期所在的那一页」滚到视口内。两个时机需要它：
+   1) renderDays 之后（换月 / 改行数）；2) #days 从隐藏变可见或窗口宽度变化时
+      —— 账单页在切页前是 hidden，clientWidth 为 0，当时算不出页码。 */
+function syncDaysScroll(){
+  const box = $('days');
+  if(!box || !box.clientWidth) return;
+  const pages = box.querySelectorAll('.day-page').length || 1;
+  const per = calRowsOf() * 9;
+  /* 顺延日临时选中态：选中日已经不在本月，页码按进入该状态时的那一页固定住，不跟着日期走 */
+  const byPeek = S.peek && typeof S.peekPage === 'number';
+  const idx = byPeek
+    ? Math.min(pages - 1, Math.max(0, S.peekPage))
+    : Math.min(pages - 1, Math.max(0, Math.floor((Number(S.date.slice(8,10)) - 1) / per)));
+  box.scrollLeft = idx * box.clientWidth;
+}
+
+/* —— 连续滑动：日期区滑到最后一页后再向左滑 → 直接进下一个月；
+      在第一页再向右滑 → 回上一个月。只在本月内部翻页时不动月份。 —— */
+const daysAtEdge = dir => {
+  const box = $('days');
+  if(!box) return false;
+  return dir > 0 ? box.scrollLeft >= box.scrollWidth - box.clientWidth - 2 : box.scrollLeft <= 2;
+};
+let lastMonthShift = 0;
+function shiftMonthBy(dir){
+  lastMonthShift = Date.now();
+  /* 连续感：滑到哪个月就沿用「当前这个日号」，短月截到月末（31 → 30 / 28）。
+     日号不变 → 页码也不变（per 一样，floor((day-1)/per) 不变），
+     所以停在原来看的那一页，不会被甩回「下月 1 号 · 第一页」。 */
+  const ym = S.month.split('-').map(Number);
+  let y = ym[0], m = ym[1] + dir;
+  if(m > 12){ m = 1; y++; }
+  if(m < 1){ m = 12; y--; }
+  const nm = y + '-' + pad2(m);
+  const day = Math.min(Number(S.date.slice(8,10)) || 1, daysInMonth(nm));
+  setDate(nm + '-' + pad2(day));
+}
+(function(){
+  const box = $('days');
+  let sx = 0, sy = 0, tracking = false, atEnd = false, atStart = false;
+  box.addEventListener('touchstart', e => {
+    if(e.touches.length !== 1){ tracking = false; return; }
+    const t = e.touches[0];
+    sx = t.clientX; sy = t.clientY; tracking = true;
+    atEnd = daysAtEdge(1); atStart = daysAtEdge(-1);
+  }, {passive:true});
+  box.addEventListener('touchend', e => {
+    if(!tracking) return;
+    tracking = false;
+    const t = e.changedTouches && e.changedTouches[0];
+    if(!t) return;
+    const dx = t.clientX - sx, dy = t.clientY - sy;
+    if(Math.abs(dx) < 45 || Math.abs(dx) <= Math.abs(dy) * 1.2) return;   /* 竖滑不抢 */
+    if(dx < 0 && atEnd) shiftMonthBy(1);
+    else if(dx > 0 && atStart) shiftMonthBy(-1);
+  }, {passive:true});
+  box.addEventListener('wheel', e => {
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0;
+    if(!d) return;
+    /* 触控板一次手势会连发很多 wheel，400ms 冷却保证一次手势最多跳一个月 */
+    if(Date.now() - lastMonthShift < 400) return;
+    if(d > 16 && daysAtEdge(1)) shiftMonthBy(1);
+    else if(d < -16 && daysAtEdge(-1)) shiftMonthBy(-1);
+  }, {passive:true});
+})();
+if(window.ResizeObserver) new ResizeObserver(() => syncDaysScroll()).observe($('days'));
+
+/* 调整项明细：立减(off)算进优惠；双端交易（转账/还款/报销）的价差统一显示。
+   口径：价差 = 收入金额 − 支出金额 = deltaOf（含手续费/返现的净影响）。
+   措辞：报销＝收入，转账 / 还款＝优惠；排序：收入 → 优惠 → 返现 → 手续费 */
+function adjustParts(t){
+  const p = [];
+  const disc = r2(n(t.discount) + n(t.off));
+  const gap  = deltaOf(t);
+  /* 报销：价差记收入（净收益为负时直接带负号，不拼成「收入+-」） */
+  if(t.type === 'reimburse' && n(t.reimbursed) && Math.abs(gap) >= 0.005){
+    p.push('收入' + (gap >= 0 ? '+' : '') + num(gap));
+  }
+  /* 转账 / 还款：与报销同口径显示价差，但措辞记「优惠」 */
+  if(isMove(t.type) && Math.abs(gap) >= 0.005){
+    p.push('优惠' + (gap >= 0 ? '+' : '') + num(gap));
+  }
+  /* 支出老数据的立减优惠继续显示（双端交易的优惠已由价差表达，不再叠 discount） */
+  if(disc && t.type === 'expense') p.push('优惠+' + num(disc));
+  if(n(t.cashback)) p.push('返现+' + num(t.cashback));
+  if(n(t.fee))      p.push('手续费-' + num(t.fee));
+  return p;
+}
+const adjustText = t => adjustParts(t).join('|');
+function piece(txt, cls){
+  return '<span class="piece' + (cls ? ' ' + cls : '') + '">' + esc(txt) + '</span>';
+}
+/* 名义金额 → 实际金额（只在有差异时显示箭头）
+   v1.3.2：转账 / 还款 的两端改成「支出账户实际被扣」→「收入账户实际到账」，
+   优惠 / 返现 / 手续费只在各自那一端体现，不再堆到到账侧：
+   还款 40、优惠 10 → 30→40（旧版 40→50，把优惠算成了到账变多）。 */
+function amountPair(t){
+  switch(t.type){
+    case 'expense':   return [n(t.amount), netOut(t)];
+    case 'income':    return [incOf(t), incOf(t)];
+    case 'transfer':
+    case 'repay':     return [paidOf(t), incOf(t)];
+    case 'reimburse': return [n(t.amount), incOf(t)];
+    default:          return [n(t.amount), n(t.amount)];
+  }
+}
+function amountText(t, eff){
+  if(t.type === 'expense') return '-' + money(eff);
+  if(t.type === 'income')  return '+' + money(eff);
+  return money(eff);
+}
+/* 流水条两行内容（v1.0.0 第九版）
+   第一行左：分类 | 3px | 调整项串（用「|」连接、单行不折行）
+     —— 支出有真实分类，只显示分类；收入/报销/还款/转账没有分类时补类型名，有 category 优先。
+   第二行左：时间 | 3px | 备注 —— 备注位只取 t.note，不回退分类/标签/类型名。
+   两行首块等宽对齐，故「分类↔时间」「调整项↔备注」左边缘各自对齐；时间颜色与正文统一。
+   右列两行共用一列：第一行「标签 | 金额」（v1.3.5 起），第二行只有账户。
+   第九版：标签取消黑框、从金额前移到账户前；整行可点击修改 / 删除。
+   v1.3.1：带标签时右列曾拆成两个固定槽（.tag / .acct，槽宽按本日文本量出）。
+   v1.3.5：标签移回金额前、随金额长度浮动（自适应金额长度），两槽与测量函数一并停用；
+   无标签行仍是原来的单串、一个字节都不变。 */
+function rowHTML(t){
+  const title = TYPE_NAME[t.type] || '流水';
+  const cat = t.category || (t.type === 'expense' ? '' : title);
+  const adj = adjustText(t);
+  /* v1.1.7：分类恒在第一行（无论有无标签），优惠串跟在分类后 */
+  const l1 = (cat ? [piece(cat, 'cat')] : []).concat(adj ? [piece(adj, 'adj')] : []).join('');
+  const note = t.note || '';
+  /* v1.3.4：被标记不计入的支出 / 收入，备注后补一枚灰字小标（显示为「不计入」）。
+     只在标记时新增一个 piece，普通行 DOM 与 v1.3.3 逐字节一致。 */
+  const nc = (NO_COUNT_TYPES[t.type] && t.noCount) ? piece('不计入', 'nc') : '';
+  /* v1.1.7：时间移除；标签位占第二行首块——有标签用高亮字（限四字），无标签放横线占位符 */
+  const tagPill = t.tag ? piece(t.tag, 'tag') : '<span class="piece tag holder" aria-hidden="true"><i>--</i></span>';
+  const l2 = [tagPill].concat(note ? [piece(note, 'note')] : []).concat(nc ? [nc] : []).join('');
+  const acct = (t.from && t.to) ? (t.from + '→' + t.to) : (t.from || t.to || '');
+  const [nom, eff] = amountPair(t);
+  /* v1.3.2：转账 / 还款 / 报销 只有两端账户都填了才显示「支出→到账」区间。
+     缺一端时只显示单值 —— 有支出账户给被扣额，只有收入账户给到账额，
+     旧版在缺支出账户时会把支出侧算成 0，渲染出「0→500」这种半截区间。 */
+  const twoSided = !NEED_BOTH[t.type] || !!(t.from && t.to);
+  /* v1.3.3：缺账户的流水条目挂 .lack（左侧红条 + 红徽标 + 账户位红字）。
+     判定来自记录本身，不来自 UI 状态，故跨设备一致。 */
+  const lack = lackOf(t);
+  /* 修复：支出不做「原价→净额」计算展示，恒显原始支出金额带负号（如 -2.00）。
+     优惠/返现/手续费仍在调整项串里透明列出，但金额位只讲花了多少。 */
+  const changed = t.type !== 'expense' && twoSided && Math.abs(eff - nom) >= 0.005;
+  const single = t.type === 'expense' ? nom : (NEED_BOTH[t.type] ? ((t.from || !t.to) ? nom : eff) : eff);
+  const amt = changed ? (num(nom) + '→' + num(eff)) : amountText(t, single);
+  /* v1.3.5：标签移到第一行金额前，形成「标签|金额」连续串，整串随右列右对齐。
+     金额不设上限、不省略，金额多长标签就紧贴金额左缘左右浮动 ——「自适应金额长度」；
+     不再像 v1.3.1 那样用固定槽宽把标签左缘钉在同一竖线。标签沿用 5.5em 省略上限防撑爆。
+     有标签才加 .has-tag；无标签行保持 v1.3.0 原串、DOM 与几何逐字节不变。
+     第二行右列无论有无标签都回归纯账户单串（不再拆 .tag / .acct 两槽）。 */
+  const amtCls = amt.charAt(0) === '-' ? 'amt neg' : amt.charAt(0) === '+' ? 'amt pos' : 'amt';
+  /* v1.1.6：金额位不再带标签（标签已移到第二行原时间位） */
+  const r1 = '<span class="r" title="该笔金额"><span class="' + amtCls + '">' + esc(amt) + '</span></span>';
+  const r2 = '<span class="r" title="账户">' + esc(acct) + '</span>';
+  /* UI 重构：行上多挂一个 data-type（纯显示用，徽标按类型着色）；无标签行仍与旧版逐字节同构 */
+  return '<div class="flow-row' + (lack ? ' lack' : '') + '" data-type="' + esc(t.type) + '" data-id="' + esc(t.id)
+    + '" title="' + (lack ? '该笔未填写完整账户，点击修改或删除' : '点击修改或删除') + '">'
+    +   '<span class="badge" title="' + title + (lack ? '（未填写完整账户）' : '') + '">'
+    + (TYPE_BADGE[t.type] || '·') + '</span>'
+    +   '<div class="body">'
+    +     '<div class="line line1">'
+    +       '<span class="l">' + l1 + '</span>'
+    +       r1
+    +     '</div>'
+    +     '<div class="line line2">'
+    +       '<span class="l">' + l2 + '</span>'
+    +       r2
+    +     '</div>'
+    +   '</div>'
+    + '</div>';
+}
+/* 资产页汇总：按 accountTypes.mode 把账户分成资产账户 / 信贷账户两组 */
+function assetSummary(){
+  const modes = Object.fromEntries(DB.accountTypes.map(x => [x.id, x.mode]));
+  let asset = 0, credit = 0;
+  for(const a of DB.accounts){
+    const b = balanceOf(a);
+    if(modes[a.kind] === 'credit') credit = r2(credit + b);
+    else asset = r2(asset + b);
+  }
+  return {asset, credit, total:r2(asset + credit), modes};
+}
+/* 顶部三张卡片：总资产 | 资产账户金额 | 信贷账户（金额一律两位小数） */
+function renderAssetCards(){
+  const s = assetSummary();
+  const card = (lab, val) => { const v = money(val); return '<div class="card"><span class="lab">' + lab + '</span><span class="val' + signCls(v) + '">' + v + '</span></div>'; };
+  $('assetSummary').innerHTML = card('总资产', s.total) + card('资产账户金额', s.asset) + card('信贷账户', s.credit);
+}
+/* 账户列表：资产账户 / 信贷账户分开；信贷账户每行下方补「已用/额度」与「可用」 */
+function renderAssets(){
+  const s = assetSummary();
+  const groups = {asset:[], credit:[]};
+  for(const a of DB.accounts){
+    const bal = balanceOf(a);
+    const item = {id:a.id, name:a.name, bal:bal, used:r2(Math.max(0, -bal)), limit:n(a.limit), kind:a.kind || 'asset'};
+    groups[s.modes[item.kind] === 'credit' ? 'credit' : 'asset'].push(item);
+  }
+  /* v1.2.8：两组各自按「名称字数」升序自动排序。只改显示顺序 ——
+     DB.accounts 的存储顺序、备份导出内容、设置页、余额与汇总口径全部不动：
+       资产账户：字少的在前；同字数时资产（余额）少的在前；
+       信贷账户：字少的在前；同字数时已用金额（-余额，负数取 0）少的在前；
+     字数与金额都相同的保持数组原有先后（Array.prototype.sort 是稳定排序）。 */
+  groups.asset.sort((a, b) => (charLen(a.name) - charLen(b.name)) || (a.bal - b.bal));
+  groups.credit.sort((a, b) => (charLen(a.name) - charLen(b.name)) || (a.used - b.used));
+  /* 账户删掉后，指向它的高亮 id 一并清掉（写回数据），换设备恢复时不会带回死 id */
+  const alive = new Set(DB.accounts.map(a => a.id));
+  const hl = hlIds();
+  const keep = hl.filter(id => alive.has(id));
+  if(keep.length !== hl.length){ DB.settings.acctHl = keep; persistDB(); }
+  const row = (name, val, cls) =>
+    '<div class="asset-row' + (cls ? ' ' + cls : '') + '"><span>' + esc(name) + '</span><span>' + money(r2(val)) + '</span></div>';
+  const head = name => '<div class="asset-row group"><span>' + name + '</span><span>余额</span></div>';
+  /* 账户行整体可点击：data-acct 供事件委托定位 */
+  const item = (x, credit) => {
+    let h = '<div class="asset-item' + (credit ? ' credit' : '') + (isHl(x.id) ? ' hl' : '')
+          + '" data-acct="' + esc(x.id) + '" title="点击修改账户，长按高亮">'
+          + '<div class="asset-row"><span>' + esc(x.name) + '</span><span>' + money(x.bal) + '</span></div>';
+    if(credit){
+      const used = x.used;
+      const hasLimit = x.limit > 0;
+      h += '<div class="credit-meta"><span>已用' + money(used) + '/' + (hasLimit ? money(x.limit) : '未设额度') + '</span>'
+         + '<span>' + (hasLimit ? '可用' + money(r2(x.limit - used)) : '可用—') + '</span></div>';
+    }
+    return h + '</div>';
+  };
+  /* v1.4.3：「+ 新增账户」已上移到顶栏第六格，资产页内不再有自己的工具条，
+     列表直接从「资产账户」分组开始（.asset-tools 的样式保留，本版起不再被引用）。 */
+  let html = '<div class="asset-list">';
+  if(!DB.accounts.length) html += '<div class="asset-empty">暂无账户，点顶栏「+ 新增账户」或导入备份</div>';
+
+  html += '<div class="asset-group">' + head('资产账户');
+  for(const x of groups.asset) html += item(x, false);
+  html += row('资产账户合计', s.asset, 'subtotal') + '</div>';
+
+  html += '<div class="asset-group">' + head('信贷账户');
+  for(const x of groups.credit) html += item(x, true);
+  html += row('信贷账户合计', s.credit, 'subtotal') + '</div>';
+
+  html += '</div>';
+  return html;
+}
+/* v1.3.1 的槽宽测量逻辑（按本日文本量出两个固定槽宽）已在 v1.3.5 停用：
+   标签移到第一行金额前、随金额长度浮动，第二行账户回归纯右对齐单串。
+   保留本注释仅为历史可追溯，测量函数与其调用一并移除。 */
+/* ---------- v1.4.0：总览页直出三块本年网格（每块三行 / 格子 6 列） ----------
+   只做「取数 + 排版」，不引入任何新的统计口径：
+     · 资产组三张卡 = assetSummary()（与资产页同一个函数，一分不差）；
+     · 本月组三张卡 = monthStats(S.month)（与日历抬头那三格同源，
+       v1.3.4 的「不计入」支出 / 收入照旧由 statsRows 先剔除）；
+     · 本年三块 = heatData()：12 个月逐月调 monthStats，本年合计 = 12 个月逐项 r2 累加，
+       **不另立年口径**（年结余＝各月结余之和＝年收入−年支出）。
+   沿革：v1.3.8「三切换键共用一个 12 月格」→ v1.3.9「hub 三入口卡 + 三个独立页」
+   → v1.3.10 三块同时直出在总览页 → 本版把每块改成三行、格子由 5 列改 6 列。
+   三块由同一个 ovBlockHTML(k) 产出，块结构逐字相同，只有指标名与金额不同。
+   沿用：不要热力深浅、只显示金额、月份格纯展示不可点。
+   金额一律 money() 两位小数，与资产页卡片同一套位数。 */
+/* v1.4.3：总览里「结余 / 收入 / 支出」三类金额一律带正负号（用户要求）。
+   支出在数据层是绝对额（各笔 amount 之和），显示时加负号，
+   于是「收入 + 支出 = 结余」这条关系在界面上直接成立；
+   结余 / 收入按数值正负取号。0 既非正也非负，不加号（仍显示 0.00）。
+   只作用于总览页的三张本月卡与三块本年网格；账单页日历 / 日期条的 KPI
+   沿用 v1.3.8 的 kpiHTML()，不在本次改动范围内。 */
+function signedMoney(kind, v){
+  const x = r2(v), a = money(Math.abs(x));
+  if(x === 0) return a;
+  return (kind === 'exp' ? (x > 0 ? '-' : '+') : (x > 0 ? '+' : '-')) + a;
+}
+const OV_METRICS = {bal:'结余', inc:'收入', exp:'支出'};
+const monthStats = key => summaryOf(statsRows(DB.tx.filter(t => t.date.slice(0,7) === key)));
+function heatData(){
+  const year = S.month.slice(0,4);
+  const months = [], yearSum = {bal:0, inc:0, exp:0};
+  for(let mo = 1; mo <= 12; mo++){
+    const s = monthStats(year + '-' + String(mo).padStart(2,'0'));
+    months.push({mo:mo, bal:s.bal, inc:s.inc, exp:s.exp});
+    yearSum.bal = r2(yearSum.bal + s.bal);
+    yearSum.inc = r2(yearSum.inc + s.inc);
+    yearSum.exp = r2(yearSum.exp + s.exp);
+  }
+  return {year:year, months:months, yearSum:yearSum};
+}
+const ovCell = (lab, val, kind) => { const v = signedMoney(kind, val); return '<div class="ov-cell">'
+  + '<span class="ov-mo">' + esc(lab) + '</span>'
+  + '<span class="ov-val' + signCls(v) + '">' + v + '</span></div>'; };
+/* 三块共用的唯一渲染入口：k = bal / inc / exp，d 可传入复用（省掉重复的 12 月取数）。
+   块结构 = 三行：第一行「年份 | 本年X 合计」，第二行 1~6 月，第三行 7~12 月。
+   12 个格子交给 6 列网格自动折成两行，不再有占 3 列的「本年」格 ——
+   它的合计金额上提到第一行（v1.4.3 起三类合计与 12 格金额一律带正负号）。
+   三块逐字相同，只有指标名与金额不同；月份格没有 data-*，纯展示不可点。
+   不带 id —— 三块同时存在于同一页，id 必须唯一，故定位一律走 class / data-ov-kind。 */
+function ovBlockHTML(k, d){
+  if(!d) d = heatData();
+  const yv = r2(d.yearSum[k]);
+  const sum = signedMoney(k, yv);
+  let g = '';
+  for(const m of d.months) g += ovCell(m.mo, m[k], k);
+  return '<div class="ov-heat" data-ov-kind="' + k + '">'
+       + '<div class="ov-heat-head">'
+       + '<span class="ov-heat-year">' + d.year + ' 年</span>'
+       + '<i class="ov-sep">|</i>'
+       + '<span class="ov-heat-title">本年' + OV_METRICS[k] + '</span>'
+       + '<span class="ov-heat-sum' + signCls(sum) + '">' + sum + '</span>'
+       + '</div>'
+       + '<div class="ov-heat-grid">' + g + '</div></div>';
+}
+function renderOverview(){
+  const s = assetSummary();
+  const m = monthStats(S.month);
+  const d = heatData();
+  /* v1.4.3：本月三卡带正负号（支出取负、收入与结余按数值正负），
+     资产三卡是余额性质，仍按绝对值显示、不加号。 */
+  const card = (lab, val, kind) => { const v = kind ? signedMoney(kind, val) : money(val); return '<div class="card"><span class="lab">' + lab + '</span>'
+       + '<span class="val' + signCls(v) + '">' + v + '</span></div>'; };
+  /* 三块本年网格直接跟在「本月」三卡后面，与卡片一起随流水区滚动；
+     heatData() 只算一次，三块共用同一份 d（不必各自重跑 12 次月取数）。 */
+  return '<div class="asset-summary ov-cards">'
+       + card('总资产', s.total) + card('资产账户', s.asset) + card('信贷账户', s.credit)
+       + '</div>'
+       + '<div class="asset-summary ov-cards">'
+       + card('本月支出', m.exp, 'exp') + card('本月收入', m.inc, 'inc') + card('本月结余', m.bal, 'bal')
+       + '</div>'
+       + ovBlockHTML('bal', d) + ovBlockHTML('inc', d) + ovBlockHTML('exp', d);
+}
+function renderFlow(){
+  $('tabOv').classList.toggle('active', S.tab === 'overview');
+  $('tabBill').classList.toggle('active', S.tab === 'bill');
+  $('tabAsset').classList.toggle('active', S.tab === 'asset');
+  const isAsset = S.tab === 'asset';
+  const isOv = S.tab === 'overview';
+  /* 资产页删掉上方的日历卡片与账单日期条，换成三张汇总卡片；
+     v1.3.7 总览页同样不显示日历 / 日期条，且面板里不再放固定汇总条 ——
+     两组卡片跟内容一起渲进 .flow，随流水区滚动。 */
+  const isSet = S.tab === 'settings';
+  $('tabSet').classList.toggle('active', isSet);
+  $('cal').hidden = isAsset || isOv || isSet;
+  $('dateBar').hidden = isAsset || isOv || isSet;
+  $('assetSummary').hidden = !isAsset;
+  /* 设置与流水区在同一个面板里轮换；设置页不需要 fitFrame（它自带滚动） */
+  $('flow').hidden = isSet;
+  $('settings').classList.toggle('on', isSet);
+  if(isSet){
+    document.body.classList.remove('page-scroll');
+    renderSettings();
+    return;
+  }
+  document.body.classList.toggle('tab-asset', isAsset);   /* v1.2.8：竖屏资产页不滚动 */
+  document.body.classList.toggle('tab-overview', isOv);  /* v1.4.5：总览页去外框 */
+  if(isAsset){ renderAssetCards(); $('flow').innerHTML = renderAssets(); fitFrame(); return; }
+  /* v1.4.0：总览页回到单层 —— 卡片 + 三块本年网格一起渲进 .flow，
+     进页回滚到页顶再量高度（三块比 v1.3.8 的单块长，量高度这步不能省）。 */
+  if(isOv){
+    $('flow').innerHTML = renderOverview();
+    $('flow').scrollTop = 0;
+    fitFrame();
+    return;
+  }
+  const rows = filteredTx(DB.tx).filter(t => t.date === S.date)
+                    .sort((a,b) => (a.time || '').localeCompare(b.time || '') || a.id.localeCompare(b.id));
+  $('flow').innerHTML = rows.length
+    ? '<div class="flow-list">' + rows.map(rowHTML).join('') + '</div>'
+    : '<div class="empty">' + dateLabel(S.date) + ' 无流水</div>';
+  fitFrame();
+}
+/* v1.2.8 需求 2 的兜底：资产页默认「一屏内不滚动」，只有内容真超出时才退回可滚动 ——
+   与其把「总资产」裁在屏幕外，不如允许滑动。转屏 / 改窗口后重新判定一次。 */
+const FLOW_MIN = 220;      /* 固定布局下流水区的最小可用高度（约 4 行流水），低于此值退回整页滚动 */
+function fitFrame(){
+  const f = $('flow');
+  if(!f) return;
+  /* 先在「固定外框」形态下量一次，避免上一轮的 page-scroll 影响判断 */
+  document.body.classList.remove('page-scroll');
+  const tooShort = f.clientHeight < FLOW_MIN;
+  document.body.classList.toggle('page-scroll', tooShort);
+  fitAssetScroll();
+}
+function fitAssetScroll(){
+  const f = $('flow');
+  if(!f) return;
+  if(S.tab !== 'asset' || document.body.classList.contains('page-scroll')){
+    document.body.classList.remove('asset-overflow'); return;
+  }
+  document.body.classList.toggle('asset-overflow', f.scrollHeight - f.clientHeight > 1);
+}
+window.addEventListener('resize', fitFrame);
+window.addEventListener('orientationchange', () => setTimeout(fitFrame, 120));
+
+/* ---- 提示条（占位按钮的唯一反馈，不含任何实际功能） ---- */
+let toastTimer = null;
+function toast(msg){
+  const el = $('toast');
+  el.textContent = msg; el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('on'), 1600);
+}
+
+/* ---- 记账页：类型选项 / 四行字段 / 数字键盘 / 四则运算 / 再记·保存 ---- */
+const S_ADD = {type:'expense', field:'amount', open:false, mode:'add', editId:null};
+const sheetOpen = () => S_ADD.open;
+const numInput = key => document.querySelector('.keypad-field[data-num="' + key + '"]');
+
+/* v1.2.7：记账页四类选项（分类 / 标签 / 支出账户 / 收入账户）一律按字数由少到多排，
+   字少的在上、字多的在下，短标签不再被长标签挤到列表深处。
+   字数＝字符个数（[...s].length，中文一字算一，也兼容生僻字/符号的代理对）；
+   同字数的保持原有先后（先比长度再比原下标，等价于稳定排序）。
+   只改「发给页面的显示顺序」：DB.categories / DB.tags 的原顺序与设置页一字不动，
+   备份导出、设置页增删改的位置都不受本改动影响。 */
+const charLen = s => [...String(s)].length;
+function byCharLen(list){
+  return list.map((v, i) => ({v:v, i:i}))
+             .sort((a, b) => (charLen(a.v) - charLen(b.v)) || (a.i - b.i))
+             .map(x => x.v);
+}
+function fillSelect(id, list){
+  $(id).innerHTML = '<option value=""></option>'
+    + byCharLen(list).map(x => '<option value="' + esc(x) + '">' + esc(x) + '</option>').join('');
+}
+/* 历史流水的分类/标签/账户可能已被设置页删掉；回填时若不在选项里就临时补一项，避免丢值 */
+function setSelectValue(id, v){
+  const el = $(id);
+  if(!v){ el.value = ''; return; }
+  if(![...el.options].some(o => o.value === v)){
+    /* v1.2.7：临时补的项（旧分类 / 已删账户）也得守住「字少在上」，
+       插到第一个字数更多的选项之前，而不是直接堆到末尾 */
+    const nv = charLen(v);
+    const opt = '<option value="' + esc(v) + '">' + esc(v) + '</option>';
+    const after = [...el.options].slice(1).find(o => charLen(o.value) > nv);
+    if(after) after.insertAdjacentHTML('beforebegin', opt);
+    else el.insertAdjacentHTML('beforeend', opt);
+  }
+  el.value = v;
+}
+const putNum = (k, v) => { numInput(k).value = v ? num(v) : ''; };
+
+function openSheet(){          /* 新增模式 */
+  closeSettings(); closeAccount();
+  forceWhiteBarsSoon();
+  S_ADD.open = true; S_ADD.mode = 'add'; S_ADD.editId = null;
+  $('sheetTitle').textContent = '记一笔';
+  $('btnAgain').textContent = '再记';
+  $('btnAgain').classList.remove('danger');   /* UI 重构：新增模式下「再记」为普通键 */
+  $('btnSave').textContent = '保存';
+  hideDelConfirm();
+  $('fDate').value = S.date;
+  $('fDateBtn').textContent = dateLabel(S.date);
+  fillSelect('fFrom', DB.accounts.map(a => a.name));
+  fillSelect('fTo',   DB.accounts.map(a => a.name));
+  /* 上一次编辑残留的金额/备注必须清空，否则会串到新增流水 */
+  document.querySelectorAll('.keypad-field').forEach(x => x.value = '');
+  $('fNote').value = '';
+  $('fNoCount').checked = false; updateNoCountBox();
+  setAddType(S_ADD.type);
+  setActiveField(firstEditableNum());
+  $('sheet').classList.add('on');
+  $('sheetMask').classList.add('on');
+}
+function openEdit(id){         /* 编辑模式：复用同一弹层 */
+  const t = DB.tx.find(x => x.id === id);
+  if(!t) return;
+  closeSettings(); closeAccount();
+  forceWhiteBarsSoon();
+  S_ADD.open = true; S_ADD.mode = 'edit'; S_ADD.editId = id;
+  $('sheetTitle').textContent = '修改流水';
+  $('btnAgain').textContent = '删除';
+  $('btnAgain').classList.add('danger');       /* UI 重构：编辑模式下「删除」用警示色 */
+  $('btnSave').textContent = '保存修改';
+  hideDelConfirm();
+  $('fDate').value = t.date;
+  $('fDateBtn').textContent = dateLabel(t.date);
+  fillSelect('fFrom', DB.accounts.map(a => a.name));
+  fillSelect('fTo',   DB.accounts.map(a => a.name));
+  setAddType(t.type);
+  setSelectValue('fCategory', t.category || '');
+  setSelectValue('fTag', t.tag || '');
+  if(!$('fFrom').disabled) setSelectValue('fFrom', t.from || '');
+  if(!$('fTo').disabled)   setSelectValue('fTo', t.to || '');
+  /* 支出金额回填 amount、收入金额回填 reimbursed；老 income / 双端记录由 incOf 兜底 */
+  putNum('amount', n(t.amount));
+  putNum('cashback', n(t.cashback));
+  putNum('fee', n(t.fee));
+  putNum('reimbursed', incOf(t));
+  $('fNote').value = t.note || '';
+  $('fNoCount').checked = !!(NO_COUNT_TYPES[t.type] && t.noCount);
+  updateNoCountBox();                       /* 必须在 setAddType 之后：非支出/收入会被联动清零 */
+  setActiveField(firstEditableNum());
+  $('sheet').classList.add('on');
+  $('sheetMask').classList.add('on');
+}
+function closeSheet(){
+  forceWhiteBarsSoon();
+  S_ADD.open = false;
+  hideDelConfirm();
+  $('sheet').classList.remove('on');
+  $('sheetMask').classList.remove('on');
+}
+/* 记账字段统一（用户 2026-12-01）：
+   支出金额(amount)走支出账户、收入金额(reimbursed)走收入账户；
+   支出＝分类+标签+支出金额，禁用收入账户 / 收入金额 / 手续费；
+   收入＝分类+标签+收入账户+收入金额，禁用支出账户 / 支出金额 / 返现 / 手续费；
+   收入分类独立（与支出互不影响），收入标签复用报销标签；
+   转账 / 还款 / 报销＝双账户 + 双金额，逻辑一致。 */
+const TYPE_RULE = {
+  expense:   {cat:true,  tag:true,  from:true,  to:false, amount:true,  reimbursed:false, cashback:true,  fee:false},
+  income:    {cat:true,  tag:true,  from:false, to:true,  amount:false, reimbursed:true,  cashback:false, fee:false},
+  reimburse: {cat:false, tag:true,  from:true,  to:true,  amount:true,  reimbursed:true,  cashback:true,  fee:true},
+  transfer:  {cat:false, tag:false, from:true,  to:true,  amount:true,  reimbursed:true,  cashback:true,  fee:true},
+  repay:     {cat:false, tag:false, from:true,  to:true,  amount:true,  reimbursed:true,  cashback:true,  fee:true}
+};
+/* 数据源复用：收入分类独立（用 DB.categories.income），仅收入标签复用报销标签 */
+const TAG_SOURCE = {income:'reimburse'};
+const catOptionsOf = tp => DB.categories[tp] || [];
+const tagOptionsOf = tp => DB.tags[TAG_SOURCE[tp] || tp] || [];
+/* v1.3.4：勾选框选中时给外框加 .on，纯视觉；checkbox 自身仍是唯一数据源。 */
+function updateNoCountBox(){
+  $('fNoCountBox').classList.toggle('on', !!$('fNoCount').checked);
+}
+function applyTypeRule(tp){
+  const r = TYPE_RULE[tp] || TYPE_RULE.expense;
+  $('fCatItem').hidden = !r.cat;
+  $('fTagItem').hidden = !r.tag;
+  $('fFrom').disabled = !r.from;
+  $('fTo').disabled   = !r.to;
+  /* 优惠框常驻隐藏：价差由记账逻辑自动归入转账/还款的优惠，不再手填 */
+  $('fDiscountItem').hidden = true;
+  /* 金额 / 返现 / 手续费按类型禁用：灰化且无法点击激活键盘 */
+  const gate = (key, on) => {
+    const el = numInput(key);
+    el.disabled = !on;
+    el.closest('.fitem').classList.toggle('fee-off', !on);
+  };
+  gate('amount', r.amount);
+  gate('reimbursed', r.reimbursed);
+  gate('cashback', r.cashback);
+  gate('fee', r.fee);
+  if(!r.from) $('fFrom').value = '';
+  if(!r.to)   $('fTo').value = '';
+  /* 第二行可见字段数决定等分列数（优惠隐藏后返现 / 手续费两列均分） */
+  const adjVisible = [...$('rowAdj').querySelectorAll('.fitem')].filter(x => !x.hidden).length;
+  $('rowAdj').style.gridTemplateColumns = 'repeat(' + adjVisible + ',minmax(0,1fr))';
+  /* 第一行可见字段数决定等分列数，隐藏后不留空格子 */
+  const visible = [...$('rowMain').querySelectorAll('.fitem')].filter(x => !x.hidden).length;
+  $('rowMain').style.gridTemplateColumns = 'repeat(' + visible + ',minmax(0,1fr))';
+  /* v1.3.4：「不计入」只对支出 / 收入开放。切到其它类型时隐藏并清掉勾选，
+     避免一次隐藏的勾选状态串到转账 / 还款 / 报销上。 */
+  const ncOn = !!NO_COUNT_TYPES[tp];
+  $('fNoCountItem').hidden = !ncOn;
+  $('noteLine').classList.toggle('no-nc', !ncOn);
+  if(!ncOn) $('fNoCount').checked = false;
+  updateNoCountBox();
+}
+function firstEditableNum(){
+  return ['amount','reimbursed','cashback','fee','discount'].map(numInput)
+    .find(el => el && !el.disabled && !el.closest('.fitem').hidden) || null;
+}
+function setAddType(tp){
+  S_ADD.type = tp;
+  $('typeRow').querySelectorAll('[data-type]').forEach(b => b.classList.toggle('active', b.dataset.type === tp));
+  applyTypeRule(tp);
+  fillSelect('fCategory', catOptionsOf(tp));
+  fillSelect('fTag', tagOptionsOf(tp));
+  /* 类型切换后原活动字段可能被禁用（如支出→收入），自动落到第一个可用金额框 */
+  const cur = numInput(S_ADD.field);
+  if(!cur || cur.disabled || cur.closest('.fitem').hidden) setActiveField(firstEditableNum());
+  updateExpr();
+}
+function setActiveField(el){
+  if(!el || el.disabled || el.closest('.fitem').hidden) return; /* 禁用 / 隐藏字段不能被键盘激活 */
+  document.querySelectorAll('.keypad-field').forEach(x => x.classList.remove('active'));
+  el.classList.add('active');
+  S_ADD.field = el.dataset.num;
+  updateExpr();
+}
+/* 表达式求值：先严格白名单，再交给 Function 保证四则优先级正确 */
+function calcExpr(src){
+  const s = String(src || '').replace(/×/g, '*').replace(/÷/g, '/');
+  if(!s) return 0;
+  if(!/^[\d.+\-*/]+$/.test(s)) return NaN;
+  try {
+    const v = Function('"use strict";return (' + s + ')')();
+    return (typeof v === 'number' && isFinite(v)) ? r2(v) : NaN;
+  } catch(e){ return NaN; }
+}
+/* 转账 / 还款：支出金额不得大于收入金额（用户 2026-12-01）。
+   报销不受此限：报销允许净收益为负。 */
+function moveGapError(v){
+  if((v.type === 'transfer' || v.type === 'repay') && r2(n(v.amount) - n(v.reimbursed)) > 0)
+    return '支出金额不能大于收入金额';
+  return '';
+}
+function updateExpr(){
+  const el = numInput(S_ADD.field);
+  const raw = el ? el.value : '';
+  const v = calcExpr(raw);
+  const lab = el ? el.closest('.fitem').querySelector('.flab').textContent : '金额';
+  const err = moveGapError(formValues(null));
+  const line = $('exprLine');
+  line.textContent = err ? err : (lab + '　' + (raw || '0') + ' = ' + (isNaN(v) ? '—' : num(v)));
+  line.classList.toggle('bad', !!err);
+  numInput('amount').classList.toggle('invalid', !!err);
+  $('btnSave').disabled = !!err;
+  $('btnAgain').disabled = !!err && S_ADD.mode === 'add';   /* 编辑模式下该键是「删除」，不禁用 */
+}
+function keyInput(k){
+  const el = numInput(S_ADD.field);
+  if(!el) return;
+  let s = el.value;
+  if(k === 'del') s = s.slice(0, -1);
+  else if(/^[0-9.]$/.test(k)) s += k;
+  else if(/^[+\-×÷]$/.test(k)){
+    if(!s || /[+\-×÷]$/.test(s)) return;   /* 运算符不能开头，也不能连续 */
+    s += k;
+  }
+  el.value = s;
+  updateExpr();
+}
+/* v1.3.2：物理键盘输入（Linux AppImage / 桌面浏览器）。
+   金额框是 readonly + 页面自带数字键盘，桌面上敲数字原本一点反应都没有。
+   这里把按键映射进同一套 keyInput()（运算符、表达式求值、活动字段全部复用），
+   不新增第二套记账逻辑。手机端没有物理键盘，等于这条分支不生效。
+   备注框 / 日期框 / 其它真实可编辑控件里的按键一律不劫持。 */
+const SHIFT_OP = {'*':'×', '/':'÷', 'x':'×', 'X':'×'};
+function handleSheetKey(e){
+  if(e.ctrlKey || e.metaKey || e.altKey) return false;
+  if(e.target && e.target.id === 'fNoCount') return false;   /* v1.3.4：勾选框自管按键，Enter 不抢去保存 */
+  const el = e.target;
+  const tag = el && el.tagName;
+  if(tag === 'TEXTAREA') return false;
+  if(e.key === 'Enter'){                       /* Enter ＝ 保存 / 保存修改 */
+    e.preventDefault();
+    $('btnSave').click();
+    return true;
+  }
+  if(el && el.id === 'fNote') return false;    /* 备注里照常打字 */
+  if(el && tag === 'INPUT' && el.type === 'date') return false;
+  if(el && tag === 'INPUT' && !el.classList.contains('keypad-field')) return false;
+  if(e.key === 'Backspace' || e.key === 'Delete'){ e.preventDefault(); keyInput('del'); return true; }
+  if(/^[0-9]$/.test(e.key) || e.key === '.'){ e.preventDefault(); keyInput(e.key); return true; }
+  if(/^[+\-]$/.test(e.key)){ e.preventDefault(); keyInput(e.key); return true; }
+  if(SHIFT_OP[e.key]){ e.preventDefault(); keyInput(SHIFT_OP[e.key]); return true; }
+  return false;
+}
+function numVal(key){
+  const v = calcExpr(numInput(key) ? numInput(key).value : '');
+  return isNaN(v) ? 0 : v;
+}
+const idOfAccount = nm => { const a = DB.accounts.find(x => x.name === nm); return a ? a.id : ''; };
+/* 表单取值（新增与编辑共用）。
+   2026-12-01：支出金额走支出账户、收入金额走收入账户；优惠框已隐藏，
+   转账 / 还款的价差自动记优惠（支出金额 − 收入金额），不再手填。 */
+function formValues(orig){
+  const from = $('fFrom').disabled ? '' : $('fFrom').value;
+  const to   = $('fTo').disabled   ? '' : $('fTo').value;
+  const amt  = $('fNumAmount').disabled     ? 0 : numVal('amount');
+  const inc  = $('fNumReimbursed').disabled ? 0 : numVal('reimbursed');
+  const isMoveType = S_ADD.type === 'transfer' || S_ADD.type === 'repay';
+  const gap = isMoveType ? r2(amt - inc) : 0;
+  const discount = gap > 0 ? gap : 0;
+  const off = orig ? n(orig.off) : 0;   /* 编辑保留原立减份额，不再从隐藏的优惠框拆 */
+  return {
+    type:S_ADD.type,
+    date:$('fDate').value || S.date,
+    category:$('fCatItem').hidden ? '' : $('fCategory').value,
+    tag:$('fTagItem').hidden ? '' : $('fTag').value,
+    from, to, fromId:idOfAccount(from), toId:idOfAccount(to),
+    amount:amt, discount,
+    cashback:$('fNumCashback').disabled ? 0 : numVal('cashback'),
+    fee:$('fNumFee').disabled ? 0 : numVal('fee'),
+    reimbursed:inc,
+    note:$('fNote').value.trim(), off,
+    noCount: !!(NO_COUNT_TYPES[S_ADD.type] && $('fNoCount').checked)
+  };
+}
+function collectTx(){
+  const v = formValues(null);
+  if(!v.amount && !v.reimbursed) return null;
+  const now = new Date();
+  return Object.assign({
+    id:'u' + now.getTime() + Math.random().toString(36).slice(2, 6),
+    time:pad2(now.getHours()) + ':' + pad2(now.getMinutes()),
+    other:false, wage:false, recv:null
+  }, v);
+}
+function collectEdit(orig){
+  const v = formValues(orig);
+  if(!v.amount && !v.reimbursed) return null;
+  return Object.assign({}, orig, v);   /* 保留 id / time / recv 等表单里没有的字段 */
+}
+function saveTx(again){
+  const err = moveGapError(formValues(null));
+  if(err){ toast(err); return; }
+  const tx = collectTx();
+  if(!tx){ toast('请先输入有效的支出金额或收入金额'); return; }
+  DB.tx.push(tx);
+  persistDB();
+  /* 再记：清空金额/分类/标签/备注，保留日期、账户、类型，弹层不关 */
+  document.querySelectorAll('.keypad-field').forEach(x => x.value = '');
+  $('fCategory').value = '';
+  $('fTag').value = '';
+  $('fNote').value = '';
+  $('fNoCount').checked = false; updateNoCountBox();
+  updateExpr();
+  if(again){ toast('已记录，可继续记一笔'); return; }
+  closeSheet();
+  S.tab = 'bill';
+  setDate(tx.date);
+  toast('已保存到 ' + dateLabel(tx.date));
+}
+function saveEdit(){
+  const i = DB.tx.findIndex(x => x.id === S_ADD.editId);
+  if(i < 0){ closeSheet(); return; }
+  const err = moveGapError(formValues(null));
+  if(err){ toast(err); return; }
+  const tx = collectEdit(DB.tx[i]);
+  if(!tx){ toast('请先输入有效的支出金额或收入金额'); return; }
+  DB.tx[i] = tx;
+  persistDB();
+  closeSheet();
+  S.tab = 'bill';
+  setDate(tx.date);
+  toast('已修改 ' + dateLabel(tx.date) + ' 的流水');
+}
+function deleteTx(){
+  const id = S_ADD.editId;
+  const i = DB.tx.findIndex(x => x.id === id);
+  if(i < 0){ closeSheet(); return; }
+  const date = DB.tx[i].date;
+  DB.tx.splice(i, 1);
+  persistDB();
+  closeSheet();
+  S.tab = 'bill';
+  setDate(date);
+  toast('已删除该笔流水');
+}
+function showDelConfirm(){ $('delConfirm').hidden = false; }
+function hideDelConfirm(){ $('delConfirm').hidden = true; }
+
+/* ---- 账户新增 / 修改 ---- */
+const ACCT = {open:false, id:null, delArmed:false};
+const acctOpen = () => ACCT.open;
+function closeAccount(){
+  forceWhiteBarsSoon();
+  ACCT.open = false; ACCT.id = null; ACCT.delArmed = false;
+  $('aDel').textContent = '删除账户';
+  $('acctSheet').classList.remove('on');
+  $('acctMask').classList.remove('on');
+}
+/* 账户的 kind 是 accountTypes[].id（旧备份里是随机串），弹层只认 asset/credit 两种 mode */
+const modeOfKind = k => { const x = DB.accountTypes.find(y => y.id === k); return x ? x.mode : (k === 'credit' ? 'credit' : 'asset'); };
+const kindOfMode = m => { const x = DB.accountTypes.find(y => y.mode === m); return x ? x.id : m; };
+function syncAcctLimit(){ $('aLimitItem').hidden = $('aKind').value !== 'credit'; }
+function openAccount(id, mode){
+  forceWhiteBarsSoon();
+  closeSheet();   /* 设置页不再 close：弹层盖在设置页上方，关掉弹层还回设置页 */
+  const a = id ? DB.accounts.find(x => x.id === id) : null;
+  ACCT.open = true; ACCT.id = a ? a.id : null; ACCT.delArmed = false;
+  $('acctTitle').textContent = a ? '修改账户' : '新增账户';
+  $('aDel').textContent = '删除账户';
+  $('aName').value = a ? (a.name || '') : '';
+  $('aKind').value = a ? modeOfKind(a.kind) : (mode || 'asset');
+  $('aBalance').value = a ? money(balanceOf(a)) : '0.00';
+  $('aLimit').value = a && n(a.limit) ? String(n(a.limit)) : '';
+  $('aDel').hidden = !a;
+  syncAcctLimit();
+  $('acctSheet').classList.add('on');
+  $('acctMask').classList.add('on');
+}
+/* 「当前余额」直接填目标值：反推期初 = 目标余额 − 流水累计影响，流水一条不动 */
+function saveAccount(){
+  const name = $('aName').value.trim();
+  if(!name){ toast('请输入账户名称'); return; }
+  if(DB.accounts.some(x => x.name === name && x.id !== ACCT.id)){ toast('已存在同名账户'); return; }
+  const bal = Number(String($('aBalance').value).replace(/,/g, ''));
+  if(!isFinite(bal)){ toast('余额格式不正确'); return; }
+  const limRaw = String($('aLimit').value).replace(/,/g, '');
+  const lim = limRaw === '' ? 0 : Number(limRaw);
+  if(!isFinite(lim) || lim < 0){ toast('信用额度格式不正确'); return; }
+  const kind = kindOfMode($('aKind').value);
+  let a = ACCT.id ? DB.accounts.find(x => x.id === ACCT.id) : null;
+  const oldBal = a ? balanceOf(a) : 0;
+  const oldOpening = a ? n(a.opening) : 0;
+  if(!a){
+    a = {id:'a' + Date.now() + Math.random().toString(36).slice(2, 5), opening:0, name:'', kind:'asset', limit:0};
+    DB.accounts.push(a);
+  }
+  a.name = name; a.kind = kind; a.limit = r2(lim);
+  a.opening = r2(bal - (oldBal - oldOpening));
+  closeAccount(); persistDB(); renderAll();
+  toast('账户已保存');
+}
+function deleteAccount(){
+  if(!ACCT.delArmed){ ACCT.delArmed = true; $('aDel').textContent = '再点一次删除'; return; }
+  const i = DB.accounts.findIndex(x => x.id === ACCT.id);
+  if(i >= 0) DB.accounts.splice(i, 1);
+  closeAccount(); persistDB(); renderAll();
+  toast('账户已删除');
+}
+
+/* ---- 手动导入 / 导出 ---- */
+function stamp(){
+  const d = new Date();
+  return String(d.getFullYear()) + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0')
+       + '_' + String(d.getHours()).padStart(2,'0') + String(d.getMinutes()).padStart(2,'0') + String(d.getSeconds()).padStart(2,'0');
+}
+/* 导出前剔除一切凭据；坚果云账号 / 应用密码只存在本机 NS 配置里，压根不进 DB */
+function dataForSync(){
+  const o = JSON.parse(JSON.stringify(DB));
+  if(o.settings){ delete o.settings.backup; delete o.settings.nutstore; }
+  delete o.nutstore;
+  o.__app = '资产管理中枢'; o.__ver = 'v1.0.0'; o.__exportedAt = new Date().toISOString();
+  return o;
+}
+/* v1.1.5（v1.1.6 起仅供设置页手动导出）：quiet=true 时静默返回结果名；
+   顶部自动备份已改走 localAutoBackup()，不再调用这个会弹 SAF 的原生桥。 */
+function exportBackup(quiet){
+  const name = '资产管理中枢_备份_' + stamp() + '.json';
+  const json = JSON.stringify(dataForSync(), null, 2);
+  /* APK 内 WebView 不处理 Blob 下载，优先走原生桥 exportBackup(name, json) */
+  if(AMHUB_NATIVE && AMHUB_NATIVE.exportBackup){
+    try { AMHUB_NATIVE.exportBackup(name, json); if(!quiet) toast('备份已导出'); return name; }
+    catch(e){ /* 落回浏览器下载 */ }
+  }
+  try{
+    const blob = new Blob([json], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    if(!quiet) toast('备份已导出：' + name);
+    return name;
+  }catch(e){ if(!quiet) toast('导出失败：' + e.message); return null; }
+}
+function applyDB(d){
+  const next = normalizeDB(d);
+  DB = next;                      /* 本机 NS 配置不在 DB 内，不会被云端覆盖 */
+  persistDB();
+  S.tab = 'bill';
+  const last = DB.tx.map(t => t.date).filter(Boolean).sort().slice(-1)[0] || todayISO();
+  S.date = last; S.month = last.slice(0,7);
+  renderAll();
+  return next;
+}
+function importBackup(file){
+  if(!file) return;
+  const fr = new FileReader();
+  fr.onload = () => {
+    try{
+      const d = JSON.parse(String(fr.result));
+      const o = applyDB(d);
+      toast('已导入 ' + o.tx.length + ' 笔流水 / ' + o.accounts.length + ' 个账户');
+    }catch(e){ toast('导入失败：' + e.message); }
+  };
+  fr.onerror = () => toast('读取文件失败');
+  fr.readAsText(file, 'utf-8');
+}
+let clearArmed = false;
+function clearAllData(){
+  if(!clearArmed){ clearArmed = true; toast('再点一次「清空数据」确认'); return; }
+  clearArmed = false;
+  applyDB(JSON.parse(JSON.stringify(EMPTY_DB)));
+  toast('已清空全部账单与资产');
+}
+
+/* ---- 坚果云 WebDAV：安卓走原生桥，桌面走同源 /ns 中转 ---- */
+const NS_DIR = '资产管理中枢';
+const NS_DIR_OLD = '资产管理中枢备份';
+const NS_FILE = 'backup.json';
+const NS_KEY = 'amhub_v100_nutstore';
+const NS_DEFAULT = {user:'',pass:'',path:NS_DIR,keep:30,status:'',last:0};
+const AMHUB_NATIVE = (window.AmhubAndroid && window.AmhubAndroid.nsRequest) ? window.AmhubAndroid : null;
+/* v1.1.4（v1.1.5 沿用）：真机截图逐行量化后纠正 v1.1.3 的判断 —— 透明导航栏并没有消除黑条，
+   反而让系统只能「从窗口底部内容取色」来决定手势区配色，取到的正是页面紧贴
+   手势区的 --ink 黑色边框（#111），于是稳定画成「黑底 + 浅色手势条」。
+   取证：黑区 y=2320..2373 全宽 RGB(17,17,17) 与 --ink 完全一致；同机状态栏
+   走 statusBarColor 路径保持纯白，只有底部被动态取色，故差异只在手势区。
+   修法三层：① arsc navigationBarColor 改回不透明白，给系统明确的浅色信号；
+   ② dex 在 applySystemBars 里运行时调 Window.setNavigationBarContrastEnforced(false)，
+      关掉系统按内容自动加 scrim / 动态取色（v1.1.2/1.1.3 只设主题属性，压不住）；
+   ③ 前端把 setSystemBars 参数改回 #ffffffff（同时把 WebView 背景刷白），
+      并让弹层最底边不再出现黑色，取色区纯白。
+   仍保留多时机刷新，直接读 window.AmhubAndroid 避免 TDZ；浏览器无桥自动跳过。 */
+function forceWhiteBars(){
+  try{
+    const b = window.AmhubAndroid;
+    window.__barsAvailable = !!(b && typeof b.setSystemBars === 'function');
+    if(window.__barsAvailable){
+      b.setSystemBars(isDark() ? '#ff0d1117' : '#fff4f6fa', !isDark());  /* 不透明明确色：亮=纯白+深图标 / 暗=纯黑+浅图标 */
+      window.__barsCalls = (window.__barsCalls || 0) + 1;
+    }
+  }catch(e){}
+}
+function forceWhiteBarsSoon(){
+  forceWhiteBars();
+  [80, 260, 600].forEach(ms => setTimeout(forceWhiteBars, ms));
+}
+
+/* ---- v1.1.6：「明暗」白天 / 黑夜（v1.1.8 归一为纯白/纯黑）----
+   键独立于 DB 与坚果云配置，dataForSync() 不会带上它，备份文件也不含主题偏好。
+   系统栏用 setSystemBars 给「不透明明确色」：亮=#ffffffff+深图标，暗=#ff000000+浅图标，
+   两者都不是透明，配合 v1.1.4 的运行时 setNavigationBarContrastEnforced(false)，
+   不会回落成「按窗口底部内容动态取色」，故手势条修复在两种主题下都成立。 */
+const THEME_KEY = 'amhub_v100_theme';
+const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
+function applyTheme(dark, persist){
+  const root = document.documentElement;
+  if(dark) root.setAttribute('data-theme','dark'); else root.removeAttribute('data-theme');
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m =>
+    m.setAttribute('content', dark ? '#0d1117' : '#f4f6fa'));
+  if(persist !== false){ try{ localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); }catch(e){} }
+  forceWhiteBars();
+}
+function toggleTheme(){ applyTheme(!isDark()); }
+
+let NS = Object.assign({}, NS_DEFAULT, readJSON(NS_KEY, {}) || {});
+let nsSeq = 0;
+const nsWait = new Map();
+function persistNS(){ try { localStorage.setItem(NS_KEY, JSON.stringify(NS)); } catch(e){} }
+window.__amhubNsDone = function(id, status, body){
+  const cb = nsWait.get(id); if(!cb) return;
+  nsWait.delete(id);
+  let d = {}; try { d = JSON.parse(body || '{}') || {}; } catch(e){ d = {}; }
+  cb({ok:status >= 200 && status < 300, status:status, data:d});
+};
+/* 两条通道的 path 语义不同：原生桥要「目录/backup.json」，桌面 /ns 只要目录名 */
+function nsBridgePath(dir){
+  let d = String(dir || NS_DIR).replace(/^\/+|\/+$/g, '');
+  if(/\.json$/i.test(d)) return d;
+  return (d || NS_DIR) + '/' + NS_FILE;
+}
+function nsDirPath(dir){
+  let d = String(dir || NS_DIR).replace(/^\/+|\/+$/g, '');
+  d = d.replace(/\/backup\.json$/i, '');
+  return d || NS_DIR;
+}
+function nsNative(method, probe, body, pathOverride){
+  return new Promise((resolve, reject) => {
+    const id = 'ns' + (++nsSeq) + '_' + Date.now().toString(36);
+    const t = setTimeout(() => { nsWait.delete(id); reject(new Error('请求超时')); }, 30000);
+    nsWait.set(id, v => { clearTimeout(t); resolve(v); });
+    try{
+      /* dex 里 Bridge.nsRequest 恰好 8 个 String，少一个会 Method not found */
+      AMHUB_NATIVE.nsRequest(id, method, NS.user || '', NS.pass || '',
+        nsBridgePath(pathOverride || NS.path || NS_DIR), probe ? '1' : '',
+        body == null ? '' : String(body), probe ? '' : String(NS.keep || 30));
+    }catch(e){ clearTimeout(t); nsWait.delete(id); reject(e); }
+  });
+}
+async function nsCall(method, probe, body, pathOverride){
+  if(AMHUB_NATIVE) return nsNative(method, probe, body, pathOverride);
+  const hdr = {'X-NS-User':NS.user || '', 'X-NS-Pass':NS.pass || '',
+               'X-NS-Path':encodeURIComponent(nsDirPath(pathOverride || NS.path || NS_DIR))};
+  if(probe) hdr['X-NS-Probe'] = '1';
+  if(method === 'LIST') hdr['X-NS-List'] = '1';
+  if(!probe) hdr['X-NS-Keep'] = String(NS.keep || 30);
+  const opt = {method:(method === 'LIST' ? 'GET' : method), headers:hdr};
+  if(body != null){ hdr['Content-Type'] = 'application/json'; opt.body = body; }
+  const r = await fetch('/ns', opt);
+  let d = {}; try { d = await r.json(); } catch(e){ d = {}; }
+  return {ok:r.ok, status:r.status, data:d || {}};
+}
+function nsErr(e){
+  return AMHUB_NATIVE ? ('备份请求失败：' + e.message)
+                    : ('本页需由应用提供云备份中转，浏览器直接打开时请用「导出/导入备份」（' + e.message + '）');
+}
+function nsStatus(kind, text){
+  NS.status = text;
+  persistNS();
+  const e = $('nsStatus');
+  if(e){ e.textContent = text; e.className = 'ns-status' + (kind ? ' ' + kind : ''); }
+}
+function nsSaveCfg(){
+  NS.user = $('nsUser').value.trim();
+  NS.pass = $('nsPass').value;
+  NS.path = $('nsPath').value.trim() || NS_DIR;
+  NS.keep = Math.max(1, parseInt($('nsKeep').value, 10) || 30);
+  persistNS();
+  nsStatus('', '配置已保存到本机，凭据不会写进备份文件');
+}
+function nsNeedCfg(){
+  if(NS.user && NS.pass) return false;
+  nsStatus('err', '请先填写坚果云账号与「第三方应用密码」并保存配置');
+  return true;
+}
+async function nsTest(){
+  if(nsNeedCfg()) return;
+  nsStatus('load', '正在测试连接…');
+  try{
+    const r = await nsCall('GET', true, null);
+    if(!r.ok){ nsStatus('err', '连接失败：' + (r.data.error || ('HTTP ' + r.status))); return; }
+    nsStatus('ok', '连接成功 · 保存路径 ' + nsDirPath(NS.path) + '/' + NS_FILE);
+  }catch(e){ nsStatus('err', nsErr(e)); }
+}
+/* v1.1.5：把云端上传 / 下载抽成与 UI 无关的核心，返回 {ok, code, msg}。
+   设置页「立即备份 / 从云端恢复」与顶部「备份 / 恢复」共用同一份网络逻辑，
+   避免以后只改一处造成两条入口行为分叉。code: nocfg=未配置 / empty=云端无备份 / net=请求失败。
+   网络契约（8 参原生桥、/ns 头、path 归一化、404/409 旧目录回退）逐字沿用 v1.1.4。 */
+async function cloudBackupCore(){
+  if(!NS.user || !NS.pass) return {ok:false, code:'nocfg', msg:'请先填写坚果云账号与「第三方应用密码」并保存配置'};
+  try{
+    const r = await nsCall('PUT', false, JSON.stringify(dataForSync()));
+    if(!r.ok) return {ok:false, code:'net', msg:'上传失败：' + (r.data.error || ('HTTP ' + r.status))};
+    NS.last = Date.now(); persistNS();
+    return {ok:true, msg:'已备份到坚果云 ' + nsDirPath(NS.path) + '/' + NS_FILE};
+  }catch(e){ return {ok:false, code:'net', msg:nsErr(e)}; }
+}
+async function cloudRestoreCore(){
+  if(!NS.user || !NS.pass) return {ok:false, code:'nocfg', msg:'请先填写坚果云账号与「第三方应用密码」并保存配置'};
+  try{
+    /* 真实坚果云对不存在的父目录返回 409；原生桥只认 404 且没有旧目录回退，前端兜住 */
+    let r = await nsCall('GET', false, null), usedDir = NS.path || NS_DIR;
+    if(AMHUB_NATIVE && (r.status === 404 || r.status === 409) && usedDir !== NS_DIR_OLD){
+      usedDir = NS_DIR_OLD;
+      r = await nsCall('GET', false, null, NS_DIR_OLD);
+    }
+    if(r.status === 404 || r.status === 409) return {ok:false, code:'empty', msg:'云端暂无备份（' + (NS.path || NS_DIR) + '）'};
+    if(!r.ok) return {ok:false, code:'net', msg:'下载失败：' + (r.data.error || ('HTTP ' + r.status))};
+    const o = applyDB(r.data);
+    return {ok:true, msg:'已从坚果云 ' + usedDir + ' 恢复 ' + o.tx.length + ' 笔流水 / ' + o.accounts.length + ' 个账户'};
+  }catch(e){ return {ok:false, code:'net', msg:'恢复失败：' + e.message}; }
+}
+/* 设置页入口：详情写进设置页状态区（DOM 未渲染时 nsStatus 内部有空值保护） */
+async function nsUpload(){
+  if(nsNeedCfg()) return;
+  nsStatus('load', '备份中…');
+  const r = await cloudBackupCore();
+  nsStatus(r.ok ? 'ok' : 'err', r.ok ? (r.msg + '\n' + new Date().toLocaleString('zh-CN')) : r.msg);
+}
+async function nsDownload(){
+  if(nsNeedCfg()) return;
+  nsStatus('load', '从云端恢复中…');
+  const r = await cloudRestoreCore();
+  nsStatus(r.ok ? 'ok' : 'err', r.msg);
+}
+
+/* ---- v1.1.6：本地固定备份区 ----
+   v1.1.5 的 exportBackup() 在 APK 内走 AmhubAndroid.exportBackup，该桥注册的是
+   ActivityResultContracts.CreateDocument（SAF「选择保存位置」），点一次弹一次框；
+   而壳里的 WebView 没有 setDownloadListener，前端 Blob 下载也落不了地。
+   因此自动备份改为静默写入应用内固定键：不弹窗、覆盖安装/重启都不丢。
+   需要真实 JSON 文件时，设置页「导出备份」仍走原生桥（用户主动触发才弹框）。 */
+const AUTOBAK_KEY = 'amhub_v100_autobackup';
+function localAutoBackup(){
+  try{
+    const name = '资产管理中枢_备份_' + stamp() + '.json';
+    const json = JSON.stringify(dataForSync(), null, 2);
+    localStorage.setItem(AUTOBAK_KEY, JSON.stringify({name:name, at:new Date().toISOString(), json:json}));
+    return name;
+  }catch(e){ return null; }
+}
+function readAutoBackup(){
+  try{
+    const o = JSON.parse(localStorage.getItem(AUTOBAK_KEY) || 'null');
+    return (o && typeof o.json === 'string' && typeof o.name === 'string') ? o : null;
+  }catch(e){ return null; }
+}
+function restoreFromLocal(){
+  const bak = readAutoBackup();
+  if(!bak){ $('importFile').click(); return; }   /* 无自动备份：回退手工选择 JSON 文件 */
+  try{
+    const o = applyDB(JSON.parse(bak.json));
+    toast('已从本地备份恢复 ' + o.tx.length + ' 笔流水 / ' + o.accounts.length + ' 个账户');
+  }catch(e){ toast('本地备份损坏，请选择 JSON 文件'); $('importFile').click(); }
+}
+
+/* ---- v1.1.5 起（v1.1.6 改本地通道）：顶部「备份 / 恢复」双通道入口 ---- */
+/* 备份：本地固定备份区与坚果云都跑，任一失败不阻断另一个。本地同步、云端异步，
+   云端结果回来后统一给一条短提示；完整详情写进 NS.status，进设置页可查。 */
+async function backupAll(){
+  toast('正在备份…');
+  const name = localAutoBackup();
+  const r = await cloudBackupCore();
+  NS.status = '本地 ' + (name ? '已备份到固定备份区 ' + name : '备份失败（存储不可用）') + '\n'
+            + '云端 ' + (r.ok ? r.msg : (r.code === 'nocfg' ? '未配置坚果云，已跳过' : r.msg))
+            + '\n' + new Date().toLocaleString('zh-CN');
+  persistNS();
+  if(!name) toast('本地备份失败');
+  else if(r.ok) toast('本地 + 云端备份完成');
+  else if(r.code === 'nocfg') toast('本地已备份 · 云端未配置');
+  else toast('本地已备份 · 云端未完成');
+}
+/* ---- v1.1.7：紧凑选项弹层 ----
+   原生 select 由 Android 系统绘制，网页 CSS 缩不了；这里只接管「点击」这一步：
+   select 仍是唯一数据容器（显示当前值、.value 读写、change 监听全部不变），
+   选项渲染进网页弹层，选中后写回 value 并派发 change，原有业务逻辑零改动。 */
+function pickerOpen(){ return $('pickerSheet').classList.contains('on'); }
+let PICK_SEL = null, PICK_CB = null;
+function showPickerList(title, items, cur){
+  $('pickerTitle').textContent = title;
+  $('pickerList').innerHTML = items.map(o =>
+    '<button type="button" class="picker-row' + (o.v === cur ? ' cur' : '') +
+    '" data-v="' + esc(o.v) + '">' + esc(o.t || '（无）') + '</button>').join('');
+  /* 「清除」只对筛选型弹层（账户 / 账本，走 openListPicker）显示；
+     当前没筛选时置灰 —— 位置固定不跳动，但不会给出无效操作。 */
+  const clr = $('pickerClear');
+  if(clr){ clr.hidden = !PICK_CB; clr.disabled = !cur; }
+  forceWhiteBarsSoon();
+  $('pickerSheet').classList.add('on');
+  $('pickerMask').classList.add('on');
+  const c = $('pickerList').querySelector('.cur');
+  if(c && c.scrollIntoView) c.scrollIntoView({block:'nearest'});
+}
+function openPicker(sel, title){
+  if(!sel || sel.disabled) return;                    /* 类型联动禁用的账户下拉不可点 */
+  PICK_SEL = sel; PICK_CB = null;
+  showPickerList(title || '请选择', [...sel.options].map(o => ({v:o.value, t:o.text})), sel.value);
+}
+/* 筛选键复用同一弹层，但选项来自 DB / 常量而不是 select，选中走回调 */
+function openListPicker(title, items, cur, cb){
+  PICK_SEL = null; PICK_CB = cb;
+  showPickerList(title, items, cur);
+}
+function closePicker(){
+  if(!pickerOpen()) return;
+  forceWhiteBarsSoon();
+  $('pickerSheet').classList.remove('on');
+  $('pickerMask').classList.remove('on');
+  PICK_SEL = null; PICK_CB = null;
+}
+/* 恢复：先弹选择框，用户明确选「本地备份」或「云端备份」后才执行，避免误覆盖 */
+const restoreOpen = () => $('restoreSheet').classList.contains('on');
+function openRestorePicker(){
+  closeSheet(); closeAccount();   /* 同上：保留底下的设置页 */
+  forceWhiteBarsSoon();
+  $('restoreSheet').classList.add('on');
+  $('restoreMask').classList.add('on');
+}
+function closeRestorePicker(){
+  forceWhiteBarsSoon();
+  $('restoreSheet').classList.remove('on');
+  $('restoreMask').classList.remove('on');
+}
+async function restoreFromCloud(){
+  toast('正在从云端恢复…');
+  const r = await cloudRestoreCore();
+  NS.status = r.msg + '\n' + new Date().toLocaleString('zh-CN');
+  persistNS();
+  if(r.ok) toast('云端恢复完成');
+  else if(r.code === 'nocfg') toast('请先配置坚果云');
+  else if(r.code === 'empty') toast('云端暂无备份');
+  else toast('云端恢复失败，详情见设置');
+}
+
+/* ---- 设置页：分类与标签 + 数据 + 坚果云 ---- */
+const SET_SECTIONS = [
+  /* 收入分类独立编辑；收入标签复用报销，故不单列编辑组 */
+  {key:'categories', label:'分类', types:['expense','income']},
+  {key:'tags',       label:'标签', types:['expense','reimburse']}
+];
+const settingsOpen = () => $('settings').classList.contains('on');
+function renderSettings(){
+  const dark = isDark();
+  let html = '<div class="set-sec"><h3>坚果云服务</h3><div class="set-btns">'
+    + '<button class="bx" data-set="backup">备份</button>'
+    + '<button class="bx" data-set="restore">恢复</button>'
+    + '</div></div>'
+    + '<div class="set-sec"><h3>明暗切换</h3><div class="set-btns">'
+    + '<button class="bx' + (dark ? '' : ' cur') + '" data-set="day">白天模式</button>'
+    + '<button class="bx' + (dark ? ' cur' : '') + '" data-set="night">黑夜模式</button>'
+    + '</div></div>'
+    + '<div class="set-sec"><h3>添加账户</h3><div class="set-btns">'
+    + '<button class="bx" data-set="acct-asset">资产账户</button>'
+    + '<button class="bx" data-set="acct-credit">信贷账户</button>'
+    + '</div></div>'
+    + '<div class="set-sec"><h3>日期行列显示</h3><div class="set-btns">'
+    + [2,4].map(n => '<button class="bx' + (calRowsOf() === n ? ' cur' : '') + '" data-set="rows' + n + '">' + (n === 2 ? '二行' : '四行') + '</button>').join('')
+    + '</div></div>'
+    + '<p class="set-tip">支出与收入各有独立分类；收入标签同报销标签；报销只有标签；还款、转账不设分类与标签。修改即时保存。</p>';
+  for(const sec of SET_SECTIONS){
+    html += '<div class="set-sec"><h3>' + sec.label + '</h3>';
+    for(const tp of sec.types){
+      const list = DB[sec.key][tp] || (DB[sec.key][tp] = []);
+      html += '<div class="set-group" data-key="' + sec.key + '" data-type="' + tp + '">'
+        + '<span class="set-glab">' + TYPE_NAME[tp] + '（' + list.length + '）</span>'
+        + '<div class="set-items">'
+        + (list.length
+            ? list.map((x,i) => '<span class="set-item"><span>' + esc(x) + '</span><button class="set-del" data-del="' + i + '" aria-label="删除">×</button></span>').join('')
+            : '<span class="set-empty">暂无</span>')
+        + '</div>'
+        + '<div class="set-add"><input type="text" data-new placeholder="新增' + sec.label + '" aria-label="新增' + sec.label + '"><button data-add>添加</button></div>'
+        + '</div>';
+    }
+    html += '</div>';
+  }
+  html += '<div class="set-sec"><h3>数据</h3><div class="set-btns">'
+    + '<button class="bx" data-io="export">导出备份</button>'
+    + '<button class="bx" data-io="import">导入备份</button>'
+    + '<button class="bx' + (clearArmed ? ' on' : '') + '" data-io="clear">清空数据</button>'
+    + '</div><p class="set-tip">导出为 JSON 文件；导入会覆盖本机全部账单与资产。备份文件不含坚果云凭据。设置页「备份」静默写入应用内固定备份区并同步坚果云，不弹保存位置框；需要 JSON 文件请用「导出备份」。</p></div>';
+  html += '<div class="set-sec"><h3>坚果云账号</h3><div class="ns-grid">'
+    + '<label class="fitem"><span class="flab">账号（邮箱）</span><input id="nsUser" type="text" autocomplete="off"></label>'
+    + '<label class="fitem"><span class="flab">第三方应用密码</span><input id="nsPass" type="password" autocomplete="off"></label>'
+    + '<label class="fitem"><span class="flab">远程目录</span><input id="nsPath" type="text"></label>'
+    + '<label class="fitem"><span class="flab">保留份数</span><input id="nsKeep" type="number" min="1" max="99"></label>'
+    + '</div><div class="set-btns">'
+    + '<button class="bx" data-ns="save">保存配置</button>'
+    + '<button class="bx" data-ns="test">测试连接</button>'
+    + '</div><div class="ns-status" id="nsStatus"></div>'
+    + '<p class="set-tip">需使用坚果云「第三方应用密码」，登录密码会鉴权失败。浏览器直接打开时请用上方的导出 / 导入。</p></div>';
+  $('settingsBody').innerHTML = html;
+  $('nsUser').value = NS.user || '';
+  $('nsPass').value = NS.pass || '';
+  $('nsPath').value = NS.path || NS_DIR;
+  $('nsKeep').value = String(NS.keep || 30);
+  $('nsStatus').textContent = NS.status || '';
+}
+/* 设置是第四页：切 S.tab 就行，显隐由 renderFlow 统一处理（与总览 / 账单 / 资产一致）。 */
+function openSettings(){
+  closeRestorePicker();
+  forceWhiteBarsSoon();
+  closeSheet(); closeAccount();
+  clearArmed = false;
+  S.tab = 'settings';
+  renderFlow();
+  $('settings').scrollTop = 0;
+}
+/* 只在确实处于设置页时才切走，避免别处顺手调用把当前页签改掉 */
+function closeSettings(){
+  if(S.tab !== 'settings') return;
+  S.tab = 'bill';
+  renderFlow();
+}
+function refreshAddOptions(){
+  fillSelect('fCategory', DB.categories[S_ADD.type] || []);
+  fillSelect('fTag', DB.tags[S_ADD.type] || []);
+}
+
+/* ---- 事件绑定 ---- */
+/* v1.1.7：5 个原生 select 的点击统一接到紧凑弹层；选中后写回并派发 change */
+document.addEventListener('click', e => {
+  const hit = e.target.closest('.sel-hit');
+  if(hit){ openPicker($(hit.dataset.sel), hit.dataset.title); return; }
+  const row = e.target.closest('.picker-row');
+  if(row && (PICK_SEL || PICK_CB)){
+    const sel = PICK_SEL, cb = PICK_CB, v = row.dataset.v;
+    closePicker();
+    if(cb){ cb(v); return; }
+    sel.value = v;
+    sel.dispatchEvent(new Event('change', {bubbles:true}));
+  }
+});
+$('pickerClose').addEventListener('click', closePicker);
+/* 清除筛选：先取出回调再关弹层（closePicker 会把 PICK_CB 清空） */
+$('pickerClear').addEventListener('click', () => {
+  const cb = PICK_CB;
+  closePicker();
+  if(cb) cb('');
+});
+$('pickerMask').addEventListener('click', closePicker);
+$('dateLabel').addEventListener('click', () => {
+  const p = $('datePicker');
+  try { p.showPicker(); }
+  catch(e) { p.focus(); p.click(); }
+});
+$('datePicker').addEventListener('change', e => { if(e.target.value) setDate(e.target.value); });
+/* 筛选键：点按弹选项；长按 600ms 取消该筛选（触屏与鼠标都支持） */
+/* 账户 / 账本键：只负责开弹层。取消筛选不再靠长按（长按在手势上容易和滑动、选中文字打架），
+   改成弹层右上角「清除」键 —— 位置固定，可发现性更好。 */
+function bindFilterBtn(id, kind, title, optionsOf){
+  const btn = $(id);
+  btn.addEventListener('click', () => {
+    openListPicker(title, typeof optionsOf === 'function' ? optionsOf() : optionsOf,
+                   S.filter[kind], v => setFilter(kind, v));
+  });
+}
+/* 账户筛选：列全部账户（资产＋信贷），信贷账户加后缀区分；
+   原写法只取 kind==='asset'，老备份里 kind 是随机串或全是信贷账户时，弹层会是空的。 */
+bindFilterBtn('filterAccount', 'account', '按账户筛选', () => {
+  const list = DB.accounts.map(a => ({v:a.name, t:a.name}));
+  return list.length ? list : [{v:'', t:'暂无账户'}];
+});
+bindFilterBtn('filterLedger', 'ledger', '按收支账本筛选', () => LEDGER_TYPES);
+document.addEventListener('keydown', e => {
+  if(pickerOpen()){ if(e.key === 'Escape') closePicker(); return; }
+  if(restoreOpen()){ if(e.key === 'Escape') closeRestorePicker(); return; }
+  if(acctOpen()){ if(e.key === 'Escape') closeAccount(); return; }
+  if(settingsOpen()){
+    if(e.key === 'Escape') closeSettings();
+    return;
+  }
+  if(sheetOpen()){
+    if(e.key === 'Escape'){ closeSheet(); return; }
+    /* v1.3.2：Linux / 桌面端物理键盘直接敲金额（手机端无物理键盘，行为零变化） */
+    handleSheetKey(e);
+    return;
+  }
+  if(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if(e.key === 'ArrowLeft')  setDate(shiftDate(S.date, -1));
+  if(e.key === 'ArrowRight') setDate(shiftDate(S.date, 1));
+});
+/* v1.3.7：dock 第一项「总览」—— 开屏页，点了回到总览（日历与日期条隐藏，不涉及日期）
+   v1.4.0：总览只有一页，点「总览」就是重渲这一页，没有子页状态需要复位。 */
+$('tabOv').addEventListener('click', () => { if(Date.now() < HL_SUPPRESS) return; S.tab = 'overview'; renderFlow(); });
+$('tabBill').addEventListener('click', () => { if(Date.now() < HL_SUPPRESS) return; S.tab = 'bill'; renderFlow(); });
+/* v1.2.8：长按「资产」＝清除全部高亮；长按后紧跟的那次 click 不再切页 */
+$('tabAsset').addEventListener('click', () => { if(Date.now() < HL_SUPPRESS) return; S.tab = 'asset'; renderFlow(); });
+/* 记账搬到日历筛选行（#btnAdd），dock 第 4 项改为「设置」 */
+$('btnAdd').addEventListener('click', openSheet);
+$('tabSet').addEventListener('click', openSettings);
+$('restoreClose').addEventListener('click', closeRestorePicker);
+$('restoreMask').addEventListener('click', closeRestorePicker);
+$('restoreBtns').addEventListener('click', e => {
+  const b = e.target.closest('[data-restore]');
+  if(!b) return;
+  closeRestorePicker();
+  if(b.dataset.restore === 'local') restoreFromLocal();
+  else restoreFromCloud();
+});
+$('importFile').addEventListener('change', e => {
+  importBackup(e.target.files && e.target.files[0]);
+  e.target.value = '';
+});
+/* ---------- v1.2.8：资产页两类账户「长按高亮」----------
+   v1.2.7 的「长按拖拽排序」按用户要求整体移除，长按改为对账标记：
+     · 长按账户行 450ms → 该账户高亮；再长按一次取消（白天 / 黑夜都用中灰 #999）；
+     · 长按底部「资产」按钮 → 一次性清除全部高亮；
+     · 标记写进数据 DB.settings.acctHl（账户 id 数组，沿用既有约定 v1.1.14 的键名），
+       跟着本地备份与坚果云备份一起走 —— 换设备 / 恢复备份后原样保留；
+     · 只影响显示：余额、合计、汇总、导出文件都不因高亮发生任何数值变化；
+     · 轻点（未满 450ms）仍是旧行为：打开「修改账户」；长按后紧跟的那次 click 被抑制。 */
+const HL_HOLD_MS = 450;
+const HL_TOL = 8;
+const HL = {timer:null, x:0, y:0};
+let HL_SUPPRESS = 0;
+
+function hlIds(){
+  if(!DB.settings || typeof DB.settings !== 'object') DB.settings = {};
+  if(!Array.isArray(DB.settings.acctHl)) DB.settings.acctHl = [];
+  return DB.settings.acctHl;
+}
+const isHl = id => hlIds().indexOf(id) >= 0;
+function hlSaved(){ persistDB(); renderFlow(); }
+function toggleHl(id){
+  if(!id) return;
+  const arr = hlIds();
+  const i = arr.indexOf(id);
+  if(i >= 0) arr.splice(i, 1); else arr.push(id);
+  hlSaved();
+  toast(i >= 0 ? '已取消这个账户的高亮' : '已高亮 ' + arr.length + ' 个账户');
+}
+function clearHl(){
+  const arr = hlIds();
+  if(!arr.length){ toast('当前没有高亮的账户'); return; }
+  const cnt = arr.length;
+  arr.length = 0;
+  hlSaved();
+  toast('已清除 ' + cnt + ' 个账户的高亮');
+}
+function hlReset(){ if(HL.timer){ clearTimeout(HL.timer); HL.timer = null; } }
+/* 长按计时：抬起、或计时内移动超过 8px（当滑动处理）都取消，轻点路径零变化 */
+function hlArm(e, fire){
+  if(e.button) return;                       /* 只认左键 / 触摸 */
+  hlReset();
+  HL.x = e.clientX; HL.y = e.clientY;
+  HL.timer = setTimeout(() => { HL.timer = null; HL_SUPPRESS = Date.now() + 500; fire(); }, HL_HOLD_MS);
+}
+$('flow').addEventListener('pointerdown', e => {
+  const el = e.target.closest('.asset-item[data-acct]');
+  if(!el) return;
+  hlArm(e, () => toggleHl(el.dataset.acct));
+});
+$('tabAsset').addEventListener('pointerdown', e => hlArm(e, clearHl));
+document.addEventListener('pointermove', e => {
+  if(!HL.timer) return;
+  if(Math.abs(e.clientX - HL.x) > HL_TOL || Math.abs(e.clientY - HL.y) > HL_TOL) hlReset();
+}, {passive:true});
+document.addEventListener('pointerup', hlReset);
+document.addEventListener('pointercancel', hlReset);
+
+/* 账单页流水条点击修改 / 删除；资产页账户行点击修改
+   （v1.4.3 起「+ 新增账户」在顶栏，不再走这里的委托） */
+$('flow').addEventListener('click', e => {
+  if(Date.now() < HL_SUPPRESS){ e.preventDefault(); e.stopPropagation(); return; }
+  /* v1.4.0：总览页没有任何可点元素 —— 三块本年网格纯展示，
+     故这里不再有入口卡与返回键两条分支（v1.3.9 的它们已整块删除）。 */
+  const acc = e.target.closest('[data-acct]');
+  if(acc){ openAccount(acc.dataset.acct); return; }
+  const row = e.target.closest('.flow-row[data-id]');
+  if(row) openEdit(row.dataset.id);
+});
+$('delYes').addEventListener('click', deleteTx);
+$('delNo').addEventListener('click', hideDelConfirm);
+/* 账户弹层 */
+$('acctClose').addEventListener('click', closeAccount);
+$('acctMask').addEventListener('click', closeAccount);
+$('aCancel').addEventListener('click', closeAccount);
+$('aKind').addEventListener('change', syncAcctLimit);
+$('aSave').addEventListener('click', saveAccount);
+$('aDel').addEventListener('click', deleteAccount);
+/* 设置页：分类标签增删改 + 数据 + 坚果云 */
+/* 设置改为整页后不再有「关闭键 / 遮罩」，离开设置页走 dock 页签或 Esc */
+$('settingsBody').addEventListener('click', e => {
+  /* 设置页顶部三张卡片：坚果云服务 / 明暗切换 / 添加账户 */
+  const set = e.target.closest('[data-set]');
+  if(set){
+    const k = set.dataset.set;
+    if(k === 'backup') backupAll();
+    else if(k === 'restore') openRestorePicker();
+    else if(k === 'day' || k === 'night'){
+      applyTheme(k === 'night');
+      set.parentNode.querySelectorAll('[data-set]').forEach(b => b.classList.remove('cur'));
+      set.classList.add('cur');
+    }
+    else if(k === 'acct-asset') openAccount(null, 'asset');
+    else if(k === 'acct-credit') openAccount(null, 'credit');
+    else if(k.indexOf('rows') === 0) setCalRows(Number(k.slice(4)));
+    return;
+  }
+  const io = e.target.closest('[data-io]');
+  if(io){
+    const k = io.dataset.io;
+    if(k === 'export') exportBackup();
+    else if(k === 'import') $('importFile').click();
+    else if(k === 'clear'){ clearAllData(); renderSettings(); }
+    return;
+  }
+  const ns = e.target.closest('[data-ns]');
+  if(ns){
+    const k = ns.dataset.ns;
+    if(k === 'save') nsSaveCfg();
+    else if(k === 'test') nsTest();
+    else if(k === 'up') nsUpload();
+    else if(k === 'down') nsDownload();
+    return;
+  }
+  const grp = e.target.closest('.set-group');
+  if(!grp) return;
+  const key = grp.dataset.key, tp = grp.dataset.type;
+  const list = DB[key][tp] || (DB[key][tp] = []);
+  const del = e.target.closest('[data-del]');
+  const add = e.target.closest('[data-add]');
+  if(del) list.splice(Number(del.dataset.del), 1);
+  else if(add){
+    const inp = grp.querySelector('[data-new]');
+    const v = inp.value.trim();
+    if(!v){ toast('请先输入名称'); return; }
+    if(key === 'tags' && Array.from(v).length > 4){ toast('标签最多 4 个字'); return; }
+    if(list.includes(v)){ toast('「' + v + '」已存在'); return; }
+    list.push(v);
+  }
+  else return;
+  persistDB();
+  renderSettings();
+  refreshAddOptions();
+});
+$('settingsBody').addEventListener('keydown', e => {
+  if(e.key !== 'Enter') return;
+  const inp = e.target.closest('[data-new]');
+  if(!inp) return;
+  e.preventDefault();
+  const btn = inp.closest('.set-group').querySelector('[data-add]');
+  if(btn) btn.click();
+});
+$('fDateBtn').addEventListener('click', () => {
+  const d = $('fDate');
+  try { d.showPicker(); } catch(e) { d.focus(); d.click(); }
+});
+$('fDate').addEventListener('change', e => {
+  if(e.target.value) $('fDateBtn').textContent = dateLabel(e.target.value);
+});
+$('fNoCount').addEventListener('change', updateNoCountBox);
+$('sheetClose').addEventListener('click', closeSheet);
+$('sheetMask').addEventListener('click', closeSheet);
+$('typeRow').addEventListener('click', e => {
+  const b = e.target.closest('[data-type]');
+  if(b) setAddType(b.dataset.type);
+});
+$('fieldGrid').addEventListener('click', e => {
+  const f = e.target.closest('.keypad-field');
+  if(f) setActiveField(f);
+});
+/* v1.3.2：键盘 Tab / 点击聚焦到哪一格，物理键盘就写进哪一格（桌面端 Tab 切换金额字段） */
+document.querySelectorAll('.keypad-field').forEach(el => {
+  el.addEventListener('focus', () => setActiveField(el));
+});
+$('numpad').addEventListener('click', e => {
+  const b = e.target.closest('[data-key]');
+  if(b) keyInput(b.dataset.key);
+});
+$('opcol').addEventListener('click', e => {
+  const op = e.target.closest('[data-op]');
+  if(op){ keyInput(op.dataset.op); return; }
+  if(e.target.closest('#btnAgain')){
+    if(S_ADD.mode === 'edit') showDelConfirm();
+    else saveTx(true);
+  }
+  else if(e.target.closest('#btnSave')){
+    if(S_ADD.mode === 'edit') saveEdit();
+    else saveTx(false);
+  }
+});
+
+/* 启动句放在所有 const / 函数声明之后，避免 TDZ 造成整块脚本中断 */
+/* v1.1.6：同步 meta / 按钮态 / 系统栏颜色；默认亮色分支与 v1.1.5 完全一致 */
+applyTheme(isDark(), false);
+[120, 400, 1000].forEach(ms => setTimeout(forceWhiteBars, ms));
+['pageshow', 'focus', 'resize'].forEach(ev => window.addEventListener(ev, forceWhiteBars));
+document.addEventListener('visibilitychange', () => { if(!document.hidden) forceWhiteBars(); });
+if(window.visualViewport) window.visualViewport.addEventListener('resize', forceWhiteBars);
+/* v1.2.8：竖屏资产页的滚动兜底在视口变化后要重新判定（fitAssetScroll 已在 renderFlow 段注册） */
+renderAll();
+fitFrame();
+</script>
+</body>
+</html>

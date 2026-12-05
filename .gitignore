@@ -1,0 +1,25 @@
+# 签名私钥（绝不能进公开仓库）
+*.jks
+*.keystore
+密钥/
+
+# 构建产物（按 docs/packaging.md 本地构建，成品统一落在 发行版/）
+发行版/
+dist/
+build/
+*.apk
+*.AppImage
+src/index.html
+/amhub
+*.spec
+
+# Python 构建缓存
+__pycache__/
+*.pyc
+
+# 系统/编辑器
+.DS_Store
+*.swp
+.idea/
+.vscode/
+.env
