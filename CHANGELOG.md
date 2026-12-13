@@ -2,6 +2,15 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## 1.0.16 - 2026-12-13
+
+**修平板 / 桌面端顶栏挤占状态栏（安全区被宽屏断点覆盖）**
+
+- **问题**：宽屏断点 `@media (min-width:560px)` 里 `.app{max-width:var(--pad-w);padding:0}` 用 `padding:0` 覆盖了基础规则 `.app{padding:calc(10px + var(--sat,0px)) 0 0}` 的顶部安全区，导致顶栏顶到透明状态栏正下方、与状态栏挤在一起；手机端不受影响（走基础规则的 `10px + --sat`）。
+- **修法**：宽屏 `.app` 内距改为 `.app{max-width:var(--pad-w);padding:var(--sat,env(safe-area-inset-top,0px)) 0 0}`——保留顶部状态栏安全区 `--sat`（与底部 `--sab` 一致的 `env()` 兜底），宽屏多出来的 14px 顶距仍由 `body{padding:14px 18px 0}` 提供，两者不叠加。
+- **契约同步**：`build-page.py` 的宽屏 `.app` 断言、`test-algorithm` 两条宽屏留白断言随新值更新（`padding:0` → 带 `--sat`）。
+- 版本戳同步：`build-apk.py` 1.0.16 / versionCode 17；页面 title / `data-version` / `__ver` 一并更新。
+
 ## 1.0.15 - 2026-12-11
 
 **日期条与日历卡片的三要素统一成「带符号 + 正红负绿」**

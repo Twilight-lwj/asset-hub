@@ -15,7 +15,7 @@
 | 产物 | 文件名 | 位置 | 生成者 |
 |---|---|---|---|
 | 浏览器版页面 | `src/index.html` | 本地构建（可复现） | `src/build-page.py` |
-| 安卓包 | `发行版/资产管理中枢-发行版1.0.15.apk` | 构建后上传 GitHub Release，本地不存档 | `src/android/build-apk.py` |
+| 安卓包 | `发行版/资产管理中枢-发行版1.0.16.apk` | 构建后上传 GitHub Release，本地不存档 | `src/android/build-apk.py` |
 | Linux 包 | `发行版/资产管理中枢-发行版1.0.3.AppImage` | 本地构建产物 | `src/linux/build-linux.sh` |
 
 | 依赖 | 用途 | 版本要求 | 探测方式 |
@@ -82,7 +82,7 @@ python3 src/build-page.py
 
 # ② APK：全新构建（aapt2 + javac + d8）
 ANDROID_TOOLS=/path/to/android-tools python3 src/android/build-apk.py
-#    产出 发行版/资产管理中枢-发行版1.0.15.apk
+#    产出 发行版/资产管理中枢-发行版1.0.16.apk
 
 # ③ Linux AppImage
 PY=/path/to/python3 bash src/linux/build-linux.sh

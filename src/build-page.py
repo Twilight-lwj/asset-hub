@@ -24,7 +24,7 @@ GUARD = pathlib.Path(os.environ['AMHUB_LEAK_GUARD']) if os.environ.get('AMHUB_LE
 
 TYPES = ['expense', 'income', 'transfer', 'repay', 'reimburse']
 EMPTY = {
-    'version': '1.0.15',
+    'version': '1.0.16',
     'accounts': [],
     'categories': {k: [] for k in TYPES},
     'tags': {k: [] for k in TYPES},
@@ -54,7 +54,7 @@ assert not re.search(r'[0-9A-Za-z._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', final), 
 # 内置账单与资产已清除
 assert '"accounts":[]' in final and '"tx":[]' in final, '空骨架未生效'
 assert '便利店' not in final and 't13tibezl' not in final, '内置业务数据残留'
-assert 'data-version="1.0.15"' in final and '<title>资产管理中枢 v1.0.15</title>' in final
+assert 'data-version="1.0.16"' in final and '<title>资产管理中枢 v1.0.16</title>' in final
 # =====================================================================
 # 静态契约：分两类 ——
 #   ① 行为 / 数据契约（JS 函数、键名、事件绑定、原生桥、select 命中层等）逐条沿用；
@@ -525,7 +525,7 @@ assert '@media (min-width:560px){' in final, '宽屏断点缺失'
 assert '--fs:clamp(14px,1.5vw,17px)' in WIDE and '--fs:clamp(12px,3.2vw,14px)' in CSS, '字号断点不对'
 assert '--pad-w:clamp(560px,calc(100vw - 200px),940px)' in WIDE, 'v1.1.2 内容列上限 940px'
 assert '--rail-w' not in final, 'v5 顶栏后左侧竖排栏变量应彻底下线（无栏宽、无让位）'
-assert '.app{max-width:var(--pad-w);padding:0}' in WIDE, '内容列未放宽'
+assert '.app{max-width:var(--pad-w);padding:var(--sat,env(safe-area-inset-top,0px)) 0 0}' in WIDE, '内容列未放宽（应保留状态栏安全区 --sat）'
 assert 'body{padding:14px 18px 0!important}' in final, \
     '宽屏留白 14/18 左右等距且底部归零（不再为左侧竖排栏让位）'
 assert 'top:50%;bottom:auto;max-width:min(600px,92vw);max-height:88vh;' in WIDE, '宽屏弹层未居中'

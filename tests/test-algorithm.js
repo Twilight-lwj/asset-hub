@@ -327,7 +327,7 @@ ok('v1.2.1 平板断点为 >=560px（普通手机 <=480 CSS px 不命中）',
    html.includes('@media (min-width:560px){'));
 ok('v1.5 字号分级：手机 --fs clamp(12px,3.2vw,14px)，宽屏 clamp(14px,1.5vw,17px)', html.includes('--fs:clamp(14px,1.5vw,17px)') && html.includes('--fs:clamp(12px,3.2vw,14px)'))
 ok('UI重构 平板/桌面内容列随视口增长（clamp 560 / 100vw−220 / 860），不再按字号等比锁死', html.includes('--pad-w:clamp(560px,calc(100vw - 200px),940px)'))
-ok('UI重构 .app 放宽到 --pad-w；.sheet 在桌面为居中对话框（≤600px）', html.includes('.app{max-width:var(--pad-w);padding:0}') && html.includes('max-width:min(600px,92vw)'))
+ok('UI重构 .app 放宽到 --pad-w 并保留状态栏安全区；.sheet 在桌面为居中对话框（≤600px）', html.includes('.app{max-width:var(--pad-w);padding:var(--sat,env(safe-area-inset-top,0px)) 0 0}') && html.includes('max-width:min(600px,92vw)'))
 ok('v1.5 流水区不按视口算最小高：flex:0 0 auto + overflow:visible，随页面滚动', html.includes('.flow{padding:0 10px;flex:0 0 auto;overflow:visible}') && !html.includes('min-height:clamp(250px'))
 ok('UI重构 输入框与选项命中层共用 --ctl-h（不会点击错位）', /\.fitem input,\.fitem select\{[^}]*height:var\(--ctl-h\)/.test(html) && html.includes('.sel-hit{position:absolute;left:0;right:0;bottom:0;height:var(--ctl-h)'))
 
@@ -410,7 +410,7 @@ ok('v1.2.8 视口过矮（流水区 <220px）退回整页滚动，避免流水�
    && html.includes('body.page-scroll .flow{overflow:visible}'));
 ok('v1.1.4 手机端左右收口：body 左右 10px，内容与顶栏同宽对齐', html.includes('padding:0 10px 0;') && html.includes('.app{width:100%;max-width:var(--col-w);'))
 ok('UI重构 「资产管理中枢」按键及其定宽声明仍不存在', !html.includes('.bx.brand{') && !html.includes('class="bx brand"') && !html.includes('id="btnBrand"'))
-ok('v1.1.2 平板/桌面内容列与边距：--pad-w 940 + body 14/18/0 左右等距（侧栏让位已随 v5 清除）', html.includes('--pad-w:clamp(560px,calc(100vw - 200px),940px)') && html.includes('body{padding:14px 18px 0!important}') && html.includes('.app{max-width:var(--pad-w);padding:0}') && !html.includes('--rail-w'))
+ok('v1.1.2 平板/桌面内容列与边距：--pad-w 940 + body 14/18/0 左右等距（侧栏让位已随 v5 清除；顶距保留 --sat 安全区）', html.includes('--pad-w:clamp(560px,calc(100vw - 200px),940px)') && html.includes('body{padding:14px 18px 0!important}') && html.includes('.app{max-width:var(--pad-w);padding:var(--sat,env(safe-area-inset-top,0px)) 0 0}') && !html.includes('--rail-w'))
 
 // ---- v1.2.8：长按拖拽整体下线 ----
 ok('v1.2.8 长按拖拽四件套 / 占位块 / 浮起副本 / 抑制变量全部下线',
