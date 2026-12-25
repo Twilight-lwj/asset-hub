@@ -197,7 +197,7 @@ def main():
     notes = release_notes(ver) or f"{label} {tag}"
     body = (
         notes
-        + "\n\n---\n\n**安装**：`adb install -r` 或直接点开 APK；签名与历史版本同源，可直接覆盖安装，本地数据保留。\n\n"
+        + "\n\n---\n\n**安装**：`adb install -r` 或直接点开 APK。**v1.0.17 起因旧签名密钥泄露已轮换签名**：旧版无法覆盖安装，请先在旧版导出备份，卸载旧版后再安装本版，最后导入备份（此后各版沿用新证书，可正常覆盖安装）。\n\n"
         + f"**校验**：SHA-256 `{sha}`\n"
     )
 
