@@ -31,8 +31,8 @@ APP = HERE / "app"
 
 LABEL = "资产管理中枢"
 PACKAGE = "com.amhub.app"
-VERSION_NAME = "1.0.16"
-VERSION_CODE = 17
+VERSION_NAME = "1.0.17"
+VERSION_CODE = 18
 MIN_SDK = 24
 TARGET_SDK = 34
 
@@ -41,10 +41,8 @@ DIST = pathlib.Path(os.environ.get("DIST", str(ROOT / "发行版")))
 OUT = DIST / ("%s-发行版%s.apk" % (LABEL, VERSION_NAME))
 
 KS_ALIAS = os.environ.get("AMHUB_KS_ALIAS", "amhub")
-# 发布签名证书的 SHA-256 指纹前 8 位：长期复用同一把密钥，换钥会让已装用户无法覆盖安装
-EXPECT_CERT_SHA = os.environ.get("AMHUB_CERT_SHA", "7e7eba0d").replace(":", "").lower()
-# 仅用于「密钥缺失时新建一把自测用密钥」，与发布证书无关；发布构建必须沿用既有密钥
-GEN_DNAME = os.environ.get("AMHUB_KS_DNAME", "CN=Amhub, OU=Amhub, O=Amhub, C=CN")
+# 发布签名证书 SHA-256 指纹前缀（2026-12-25 轮换后的新密钥）：不符直接失败
+EXPECT_CERT_SHA = os.environ.get("AMHUB_CERT_SHA", "3b5f66bd").replace(":", "").lower()
 
 
 # ---------- 工具链探测 ----------
@@ -82,7 +80,7 @@ def _find_ks():
         cands = sorted(d.glob("*.jks"))
         if cands:
             return cands[0]
-    return d / (LABEL + "_Android签名密钥.jks")
+    return d / "amhub.jks"
 
 
 KS = _find_ks()
@@ -113,24 +111,16 @@ def sha(b):
     return hashlib.sha256(b).hexdigest()
 
 
-NEW_KEY = False
-
-
 def ensure_key():
-    """密钥不存在时新建一把长期密钥；已存在则原样复用（证书字节不变）。"""
-    global NEW_KEY
-    if KS.exists():
-        print("[密钥] 已存在，复用（长期签名身份，证书字节不变）:", KS)
-        return
+    """密钥由外部提供（私有 keys 仓库或本机 密钥/）；缺失直接报错，绝不自动生成。"""
+    if not KS.is_file():
+        raise SystemExit(
+            "缺少签名密钥：%s\n"
+            "密钥不入库，请从私有仓库 Twilight-lwj/keys 的 asset-hub/ 取回 amhub.jks 与 "
+            "keystore.pass 放到 密钥/，或用 AMHUB_KS_DIR / AMHUB_KS 指定密钥位置" % KS)
     if not KS_PASS:
         raise SystemExit("缺少签名口令：请设 AMHUB_KS_PASS，或写入 密钥/keystore.pass")
-    KS.parent.mkdir(parents=True, exist_ok=True)
-    run([KEYTOOL, "-genkeypair", "-keystore", KS, "-storetype", "PKCS12",
-         "-alias", KS_ALIAS, "-keyalg", "RSA", "-keysize", "3072", "-validity", "10000",
-         "-dname", GEN_DNAME,
-         "-storepass", KS_PASS, "-keypass", KS_PASS])
-    NEW_KEY = True
-    print("[密钥] 新建长期密钥:", KS)
+    print("[密钥] 复用既有密钥（长期签名身份，证书字节不变）:", KS)
 
 
 def main():
@@ -215,11 +205,10 @@ def main():
     certs = run([APKSIGNER, "verify", "--print-certs", OUT])
     fp = next((l.split(": ", 1)[1] for l in certs.splitlines()
                if "Signer #1 certificate SHA-256 digest:" in l), "")
-    if NEW_KEY:
-        print("[签名] 本次使用新建的自测密钥，与发布证书不同，跳过指纹比对")
-    elif EXPECT_CERT_SHA:
+    if EXPECT_CERT_SHA:
         assert fp.lower().startswith(EXPECT_CERT_SHA), \
-            "签名证书指纹不符（换钥会让老用户无法覆盖安装）：%s" % fp
+            "签名证书指纹不符（期望前缀 %s）：%s" % (EXPECT_CERT_SHA, fp)
+    print("[签名] 证书指纹前缀 %s 校验通过" % fp[:8])
 
     run([ZIPALIGN, "-c", "4", OUT])
     with zipfile.ZipFile(OUT) as z:

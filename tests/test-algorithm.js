@@ -743,15 +743,15 @@ ok('v1.3.4 / v1.3.7 三处取数（月 KPI / 日 KPI / 总览本月卡）都先�
 /* ---- v1.3.5：标签移到金额前、自适应金额长度（用户 2026-11-11 确认：保留 →、标签彻底移走） ---- */
 console.log('\n===== 九、v1.3.5 标签移到金额前（自适应金额长度） =====');
 const G_LONG = A.rowHTML({id:'G1', type:'repay', date:'2026-11-11', time:'10:00',
-  from:'银行卡', to:'证券', tag:'吉吉', amount:11000, discount:1000});
+  from:'银行卡', to:'证券', tag:'示例', amount:11000, discount:1000});
 const G_SHORT = A.rowHTML({id:'G2', type:'repay', date:'2026-11-11', time:'10:00',
-  from:'银行卡', to:'证券', tag:'吉吉', amount:110, discount:10});
+  from:'银行卡', to:'证券', tag:'示例', amount:110, discount:10});
 ok('v1.1.6 长金额：标签在第二行、金额列区间仍用 →（不改成 -）',
    G_LONG.includes('<span class="r" title="该笔金额"><span class="amt">10000→11000</span></span>')
-   && G_LONG.includes('<span class="piece tag">吉吉</span>'));
+   && G_LONG.includes('<span class="piece tag">示例</span>'));
 ok('v1.1.6 短金额：金额列自适应变短（100→110）、标签仍在第二行',
    G_SHORT.includes('<span class="amt">100→110</span>')
-   && G_SHORT.includes('<span class="piece tag">吉吉</span>'));
+   && G_SHORT.includes('<span class="piece tag">示例</span>'));
 ok('v1.3.5 标签位随金额长度浮动：金额文本不同、标签块本身逐字相同',
    G_LONG.slice(G_LONG.indexOf('<span class="tag"'), G_LONG.indexOf('<span class="sep">'))
      === G_SHORT.slice(G_SHORT.indexOf('<span class="tag"'), G_SHORT.indexOf('<span class="sep">')));
@@ -799,9 +799,9 @@ ok('v1.3.6 无标签行 DOM 逐字节不变（零改动契约）',
        && !plain.includes('has-tag') && !plain.includes('class="sep"'); })());
 ok('v1.1.6 金额区间分隔符仍为 →（展示层改动不动金额口径）',
    (() => { const s = A.rowHTML({id:'H2', type:'repay', date:'2026-11-11', time:'10:00',
-     from:'银行卡', to:'证券', tag:'吉吉', amount:11000, discount:1000});
+     from:'银行卡', to:'证券', tag:'示例', amount:11000, discount:1000});
      return s.includes('<span class="amt">10000→11000</span>')
-       && s.includes('<span class="piece tag">吉吉</span>'); })());
+       && s.includes('<span class="piece tag">示例</span>'); })());
 
 /* ================= v1.3.7：总览开屏页 + dock 四项等宽（用户 2026-11-12 要求） ================= */
 console.log('\n===== 十一、v1.3.7 总览开屏页 + dock 四项等宽 =====');

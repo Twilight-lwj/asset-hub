@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<title>资产管理中枢 v1.0.16</title>
+<title>资产管理中枢 v1.0.17</title>
 <style>
 /* =====================================================================
    资产管理中枢 · UI 重构样式表
@@ -1113,7 +1113,7 @@ try {
 </script>
 </head>
 <body>
-<div class="app" data-app="资产管理中枢" data-version="1.0.16">
+<div class="app" data-app="资产管理中枢" data-version="1.0.17">
   <!-- v5：dock 移至顶栏（同账号管理中枢）：图标 | 资产管理中枢 | 总览 | 账单 | 资产 | 设置 -->
   <header class="topbar">
     <div class="brand"><b>资产管理中枢</b></div>
@@ -2385,7 +2385,7 @@ function dataForSync(){
   const o = JSON.parse(JSON.stringify(DB));
   if(o.settings){ delete o.settings.backup; delete o.settings.nutstore; }
   delete o.nutstore;
-  o.__app = '资产管理中枢'; o.__ver = 'v1.0.16'; o.__exportedAt = new Date().toISOString();
+  o.__app = '资产管理中枢'; o.__ver = 'v1.0.17'; o.__exportedAt = new Date().toISOString();
   return o;
 }
 /* v1.1.5（v1.1.6 起仅供设置页手动导出）：quiet=true 时静默返回结果名；

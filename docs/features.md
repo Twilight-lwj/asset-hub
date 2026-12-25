@@ -36,7 +36,7 @@
 | 载体 | 构建输入 | 构建脚本 | 产物 |
 |---|---|---|---|
 | 网页版 | `src/index-template.html` | `src/build-page.py` | `src/index.html`（不入库） |
-| Android | `src/index.html` + `src/android/` | `src/android/build-apk.py` | `发行版/资产管理中枢-发行版1.0.16.apk` |
+| Android | `src/index.html` + `src/android/` | `src/android/build-apk.py` | `发行版/资产管理中枢-发行版1.0.17.apk` |
 | Linux | `src/index.html` + `src/linux/` | `src/linux/build-linux.sh` | `发行版/资产管理中枢-发行版1.0.3.AppImage` |
 
 ## 四、数据契约
@@ -44,7 +44,7 @@
 - `localStorage` 键前缀 `amhub_v100_`：`_db` / `_theme` / `_config` / `_nutstore` / `_autobackup` / `_added`
 - 坚果云目录 `资产管理中枢`，主文件 `backup.json`
 - 备份文件名 `资产管理中枢_备份_YYYYMMDD_HHMMSS.json`
-- 导出 JSON 标记：`__app='资产管理中枢'`、`__ver='v1.0.16'`、`__exportedAt`（ISO 时间）
+- 导出 JSON 标记：`__app='资产管理中枢'`、`__ver='v1.0.17'`、`__exportedAt`（ISO 时间）
 
 详细口径（金额两端口径、账户余额推导、报销归属、优惠串统计位置等）见 [strategy.md](strategy.md)。
 

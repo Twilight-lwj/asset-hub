@@ -24,7 +24,7 @@ GUARD = pathlib.Path(os.environ['AMHUB_LEAK_GUARD']) if os.environ.get('AMHUB_LE
 
 TYPES = ['expense', 'income', 'transfer', 'repay', 'reimburse']
 EMPTY = {
-    'version': '1.0.16',
+    'version': '1.0.17',
     'accounts': [],
     'categories': {k: [] for k in TYPES},
     'tags': {k: [] for k in TYPES},
@@ -54,7 +54,7 @@ assert not re.search(r'[0-9A-Za-z._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', final), 
 # 内置账单与资产已清除
 assert '"accounts":[]' in final and '"tx":[]' in final, '空骨架未生效'
 assert '便利店' not in final and 't13tibezl' not in final, '内置业务数据残留'
-assert 'data-version="1.0.16"' in final and '<title>资产管理中枢 v1.0.16</title>' in final
+assert 'data-version="1.0.17"' in final and '<title>资产管理中枢 v1.0.17</title>' in final
 # =====================================================================
 # 静态契约：分两类 ——
 #   ① 行为 / 数据契约（JS 函数、键名、事件绑定、原生桥、select 命中层等）逐条沿用；

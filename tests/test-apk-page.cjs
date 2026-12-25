@@ -664,10 +664,10 @@ const ok = (n, c, e) => { if(c){pass++;console.log('PASS  '+n);} else {fail++;co
   /* ---- K14 v1.3.1：产物内嵌页的标签列对齐（不只是源码，APK 里也要生效） ---- */
   const K14 = await p.evaluate(() => {
     const tx = [
-      {id:'a',type:'expense',date:'2026-11-08',time:'22:23',category:'奶茶',note:'爷爷不泡茶',from:'支付宝',to:'',tag:'淘宝闪购',amount:1.97},
-      {id:'b',type:'expense',date:'2026-11-08',time:'22:22',category:'便利店',note:'',from:'微信',to:'',tag:'淘宝闪购',amount:0.30},
-      {id:'c',type:'expense',date:'2026-11-08',time:'22:37',category:'水果',note:'小吃谷·芒草鲜果',from:'中信银行信用卡',to:'',tag:'淘宝闪购',amount:5.71},
-      {id:'d',type:'expense',date:'2026-11-08',time:'22:16',category:'便利店',note:'',from:'支付宝',to:'',tag:'',amount:1.00}
+      {id:'a',type:'expense',date:'2026-11-08',time:'10:00',category:'奶茶',note:'示例奶茶店',from:'支付宝',to:'',tag:'示例标签',amount:12.34},
+      {id:'b',type:'expense',date:'2026-11-08',time:'10:01',category:'便利店',note:'',from:'微信',to:'',tag:'示例标签',amount:2.00},
+      {id:'c',type:'expense',date:'2026-11-08',time:'10:02',category:'水果',note:'示例水果店',from:'示例银行信用卡',to:'',tag:'示例标签',amount:5.00},
+      {id:'d',type:'expense',date:'2026-11-08',time:'10:03',category:'便利店',note:'',from:'支付宝',to:'',tag:'',amount:1.00}
     ];
     DB.tx = tx; S.date = '2026-11-08'; S.tab = 'bill'; renderFlow();
     const R = e => e.getBoundingClientRect();

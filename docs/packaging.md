@@ -15,7 +15,7 @@
 | 产物 | 文件名 | 位置 | 生成者 |
 |---|---|---|---|
 | 浏览器版页面 | `src/index.html` | 本地构建（可复现） | `src/build-page.py` |
-| 安卓包 | `发行版/资产管理中枢-发行版1.0.16.apk` | 构建后上传 GitHub Release，本地不存档 | `src/android/build-apk.py` |
+| 安卓包 | `发行版/资产管理中枢-发行版1.0.17.apk` | 构建后上传 GitHub Release，本地不存档 | `src/android/build-apk.py` |
 | Linux 包 | `发行版/资产管理中枢-发行版1.0.3.AppImage` | 本地构建产物 | `src/linux/build-linux.sh` |
 
 | 依赖 | 用途 | 版本要求 | 探测方式 |
@@ -50,7 +50,25 @@
 
 ## 三、签名密钥
 
-仓库为**私有仓库**，`密钥/` 目录（现行签名密钥 `*.jks` 与口令文件 `keystore.pass`）随仓库保存，克隆后无需额外配置即可构建，并可直接覆盖安装既有版本。**切勿将本仓库改为公开。** 下文新建密钥或新建自测密钥的说明仅在没有任何现成密钥时参考。
+**已使用本项目独立生成的 release 密钥签名**，不沿用 Android Debug 签名，也不沿用任何其它仓库的签名。
+
+> **2026-12-25 安全轮换**：旧签名密钥曾随公开仓库泄露，已更换为全新密钥（新证书见下表）。旧证书（前缀 `7e7eba0d`）作废；**旧版用户须先导出数据备份、卸载旧版，再安装本版**（签名不同，无法覆盖安装）。
+
+| 项 | 值 |
+|---|---|
+| 密钥库 | `密钥/amhub.jks`（PKCS12，RSA 3072，有效期 10000 天）；可用 `AMHUB_KS_DIR` / `AMHUB_KS` 指定仓库外的密钥位置 |
+| 别名 | `amhub`（可用 `AMHUB_KS_ALIAS` 覆盖） |
+| 证书 DN | `CN=Amhub Release, OU=AssetHub, O=Amhub, C=CN` |
+| 证书 SHA-256 | `3b5f66bd519a7d1840965b5e04dfe883e5f18cfdb8db72f977e442e33b7fdbe7`（前缀 `3b5f66bd`） |
+| 口令 | 本地 `密钥/keystore.pass` 或环境变量 `AMHUB_KS_PASS`，脚本里不写任何字面量 |
+
+- **密钥不入库**：`密钥/`、`*.jks`、`*.keystore`、`keystore.pass` 均在 `.gitignore` 内。密钥与口令只保存在私有仓库 `Twilight-lwj/keys` 的 `asset-hub/` 目录和构建机本地 `密钥/`；克隆公开仓库后需从私有 keys 仓库取回密钥（或用 `AMHUB_KS_DIR` 指向密钥目录）再构建。
+- **脚本不会自动生成密钥**：`build-apk.py` 找不到密钥会直接报错退出（不再有「缺钥自动新建自测密钥」的分支），避免误用非发布证书出包。
+- 口令只用两种来源：环境变量 `AMHUB_KS_PASS` ＞ `密钥/keystore.pass`。
+- 构建完成后脚本比对签名证书的 SHA-256 指纹，默认前缀 `3b5f66bd`，不符直接报错。不要放宽这个断言；临时用别的密钥自测时设 `AMHUB_CERT_SHA=<指纹前若干位>`。
+- **证书一旦发布就不要更换**：换钥等于换血统，已装机用户只能卸载重装（本地数据请先导出备份）。升级前用 `apksigner verify --print-certs` 核对指纹前缀 `3b5f66bd`。
+
+生成命令（仅**首次建钥或安全轮换**时执行；轮换后需同步更新私有 keys 仓库与本文件的指纹）：
 
 ```bash
 cd 资产管理中枢
@@ -59,17 +77,11 @@ printf '%s' '把口令写这里' > 密钥/keystore.pass && chmod 600 密钥/keys
 # 密钥目录也可放到仓库之外，用 AMHUB_KS_DIR 指向它
 
 "$ANDROID_TOOLS/jdk-17.0.21+9/bin/keytool" -genkeypair \
-  -keystore 密钥/资产管理中枢_Android签名密钥.jks -storetype PKCS12 \
+  -keystore 密钥/amhub.jks -storetype PKCS12 \
   -alias amhub -keyalg RSA -keysize 3072 -validity 10000 \
-  -dname "CN=Amhub, OU=Amhub, O=Amhub, C=CN" \
+  -dname "CN=Amhub Release, OU=AssetHub, O=Amhub, C=CN" \
   -storepass "$(cat 密钥/keystore.pass)" -keypass "$(cat 密钥/keystore.pass)"
 ```
-
-- `密钥/` 随仓库保存（仅限私有仓库）。如需公开仓库，必须先将 `密钥/` 移出并重新加入 `.gitignore`，同时轮换密钥。
-- 口令只用两种来源：环境变量 `AMHUB_KS_PASS` ＞ `密钥/keystore.pass`。脚本里不写字面量。
-- 别名默认 `amhub`，可用 `AMHUB_KS_ALIAS` 覆盖；密钥路径可用 `AMHUB_KS` 指定，或用 `AMHUB_KS_DIR` 指定密钥目录，否则取 `密钥/` 下第一个 `*.jks`。
-- 构建完成后脚本比对签名证书的 SHA-256 指纹，默认前缀 `7e7eba0d`，不符直接报错。换钥会失去覆盖安装能力，**不要**放宽这个断言；临时用别的密钥自测时设 `AMHUB_CERT_SHA=<指纹前若干位>`。
-- 证书主体（DN）一旦定下就不要改：DN 变了等于换钥，老用户无法覆盖安装。
 
 ## 四、构建步骤（顺序不可颠倒）
 
@@ -82,7 +94,7 @@ python3 src/build-page.py
 
 # ② APK：全新构建（aapt2 + javac + d8）
 ANDROID_TOOLS=/path/to/android-tools python3 src/android/build-apk.py
-#    产出 发行版/资产管理中枢-发行版1.0.16.apk
+#    产出 发行版/资产管理中枢-发行版1.0.17.apk
 
 # ③ Linux AppImage
 PY=/path/to/python3 bash src/linux/build-linux.sh

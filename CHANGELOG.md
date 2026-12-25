@@ -2,6 +2,18 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## 1.0.17 - 2026-12-25
+
+**安全发版：轮换发布签名密钥（旧密钥泄露处置）**
+
+- **背景**：旧 release 签名密钥（`密钥/amhub.jks` 与 `keystore.pass`）曾在公开仓库中可被匿名下载，按已泄露处理；旧证书 SHA-256 前缀 `7e7eba0d` 作废，旧 Release 资产全部下架。
+- **新签名**：生成全新 RSA 3072 密钥（别名 `amhub`，DN `CN=Amhub Release, OU=AssetHub, O=Amhub, C=CN`，PKCS12，有效期 10000 天），新证书 SHA-256 前缀 `3b5f66bd`；`build-apk.py` 指纹断言默认值与 `.env.example` 同步更新。
+- **仓库清理**：`密钥/` 从仓库与全部历史移除，并加入 `.gitignore`（`密钥/`、`*.jks`、`*.keystore`、`keystore.pass`、`*.pass`）；`build-apk.py` 不再自动生成密钥，缺钥直接报错；密钥只保存在私有仓库 `Twilight-lwj/keys` 的 `asset-hub/`（已同步为新密钥）与构建机本地 `密钥/`。
+- **历史提交邮箱**：全部历史提交作者/提交者邮箱改为 `Twilight-lwj@users.noreply.github.com`。
+- **测试数据脱敏**：回归夹具中疑似真实的消费样例改为明显虚构的占位数据。
+- **升级提示**：签名已更换，旧版无法覆盖安装；请先在旧版导出备份，卸载旧版后安装 1.0.17，再导入备份。
+- 版本 1.0.17 / versionCode 18；Linux AppImage 壳仍为 1.0.3，未随本次变更。
+
 ## 1.0.16 - 2026-12-13
 
 **修平板 / 桌面端顶栏挤占状态栏（安全区被宽屏断点覆盖）**

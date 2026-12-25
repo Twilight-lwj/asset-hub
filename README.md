@@ -6,7 +6,7 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | **v1.0.16** |
+| 版本 | **v1.0.17** |
 | 发布形态 | 空数据版，出厂无内置流水与资产，首次打开为全 0 空态 |
 | 仓库形态 | 源码仓库：构建输入、构建脚本与文档 |
 | 许可证 | 木兰宽松许可证，第 2 版，见仓库根 `LICENSE` |
@@ -18,7 +18,7 @@
 | 平台 | 载体 | 说明 |
 |---|---|---|
 | 网页版 | 构建得到 `src/index.html` | 本地构建产物。单文件离线运行，浏览器打开即用 |
-| Android | 构建得到 `发行版/资产管理中枢-发行版1.0.16.apk` | **从 GitHub Release 下载**（构建后即上传，本地不存档）。包名 `com.amhub.app`，由本仓库源码全新构建，含坚果云 WebDAV 原生桥 |
+| Android | 构建得到 `发行版/资产管理中枢-发行版1.0.17.apk` | **从 GitHub Release 下载**（构建后即上传，本地不存档）。包名 `com.amhub.app`，由本仓库源码全新构建，含坚果云 WebDAV 原生桥 |
 | Linux | 构建得到 `发行版/资产管理中枢-发行版1.0.3.AppImage` | 本地构建产物。type2 AppImage，`--version` 输出 `amhub 1.0.3`（Linux 壳当前版本停在 1.0.3，未随页面升到 1.0.5） |
 
 页面源码本体是 `src/index-template.html`，含 `__LEDGER_DATA__` 占位符；网页版由 `src/build-page.py` 注入空态数据生成。
@@ -34,7 +34,7 @@
 - `localStorage` 键：`amhub_v100_db` / `amhub_v100_theme` / `amhub_v100_config` / `amhub_v100_nutstore` / `amhub_v100_autobackup` / `amhub_v100_added`
 - 坚果云目录：`资产管理中枢`；主文件 `backup.json`
 - 备份文件名：`资产管理中枢_备份_YYYYMMDD_HHMMSS.json`
-- 导出标记：`__app='资产管理中枢'`，`__ver='v1.0.16'`
+- 导出标记：`__app='资产管理中枢'`，`__ver='v1.0.17'`
 - 包名 `com.amhub.app`，Android 侧为独立应用
 
 ## 仓库结构

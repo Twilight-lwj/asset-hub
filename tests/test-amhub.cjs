@@ -2139,11 +2139,11 @@ const SET_HELPERS = () => {
   /* ---- Z25 v1.1.7：标签移到第二行首块、无标签放横线占位符、金额列纯金额 -------
      v1.3.5 曾把标签放金额前随金额浮动；v1.1.6 标签移到第二行原时间位；v1.1.7 无标签改横线占位符。 */
   const Z25TX = [
-    {id:'a',type:'expense',date:'2026-11-08',time:'22:23',category:'奶茶',note:'爷爷不泡茶',from:'支付宝',to:'',tag:'淘宝闪购',amount:1.97},
-    {id:'b',type:'expense',date:'2026-11-08',time:'22:22',category:'便利店',note:'',from:'微信',to:'',tag:'淘宝闪购',amount:0.30},
-    {id:'c',type:'expense',date:'2026-11-08',time:'22:37',category:'水果',note:'小吃谷·芒草鲜果',from:'中信银行信用卡',to:'',tag:'淘宝闪购',amount:5.71},
-    {id:'d',type:'expense',date:'2026-11-08',time:'22:16',category:'便利店',note:'',from:'支付宝',to:'',tag:'',amount:1.00},
-    {id:'e',type:'reimburse',date:'2026-11-08',time:'22:08',category:'',note:'手续费-0.04|回款+11',from:'宁波银行信用卡',to:'微信',tag:'',amount:0.04}
+    {id:'a',type:'expense',date:'2026-11-08',time:'10:00',category:'奶茶',note:'示例奶茶店',from:'支付宝',to:'',tag:'示例标签',amount:12.34},
+    {id:'b',type:'expense',date:'2026-11-08',time:'10:01',category:'便利店',note:'',from:'微信',to:'',tag:'示例标签',amount:2.00},
+    {id:'c',type:'expense',date:'2026-11-08',time:'10:02',category:'水果',note:'示例水果店',from:'示例银行信用卡',to:'',tag:'示例标签',amount:5.00},
+    {id:'d',type:'expense',date:'2026-11-08',time:'10:03',category:'便利店',note:'',from:'支付宝',to:'',tag:'',amount:1.00},
+    {id:'e',type:'reimburse',date:'2026-11-08',time:'10:04',category:'',note:'手续费-0.04|回款+11',from:'示例银行信用卡',to:'微信',tag:'',amount:0.04}
   ];
   const z25measure = () => wp.evaluate(tx => {
     DB.tx = tx; S.date = '2026-11-08'; S.tab = 'bill'; renderFlow();
@@ -2176,8 +2176,8 @@ const SET_HELPERS = () => {
   /* 标签固定在第二行首块：同一标签、金额长短不同时标签左缘不变 */
   const z25float = await wp.evaluate(() => {
     DB.tx = [
-      {id:'L',type:'repay',date:S.date,time:'10:00',from:'银行卡',to:'证券',tag:'吉吉',amount:11000,discount:1000},
-      {id:'S',type:'repay',date:S.date,time:'10:01',from:'银行卡',to:'证券',tag:'吉吉',amount:110,discount:10}
+      {id:'L',type:'repay',date:S.date,time:'10:00',from:'银行卡',to:'证券',tag:'示例',amount:11000,discount:1000},
+      {id:'S',type:'repay',date:S.date,time:'10:01',from:'银行卡',to:'证券',tag:'示例',amount:110,discount:10}
     ]; renderFlow();
     const R = e => e.getBoundingClientRect();
     const tL = R(document.querySelector('[data-id="L"] .line2 .l .piece.tag')).left;
@@ -2191,8 +2191,8 @@ const SET_HELPERS = () => {
 
   /* 标签变化的流水行仍可点击打开「修改流水」弹层 */
   const z25click = await wp.evaluate(() => {
-    DB.tx = [{id:'z',type:'expense',date:'2026-11-08',time:'22:23',category:'奶茶',
-              note:'爷爷不泡茶',from:'支付宝',to:'',tag:'淘宝闪购',amount:1.97}];
+    DB.tx = [{id:'z',type:'expense',date:'2026-11-08',time:'10:00',category:'奶茶',
+              note:'示例奶茶店',from:'支付宝',to:'',tag:'示例标签',amount:12.34}];
     renderFlow();
     const before = document.querySelectorAll('.sheet.on').length;
     document.querySelector('.flow-row').click();
