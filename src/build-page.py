@@ -24,7 +24,7 @@ GUARD = pathlib.Path(os.environ['AMHUB_LEAK_GUARD']) if os.environ.get('AMHUB_LE
 
 TYPES = ['expense', 'income', 'transfer', 'repay', 'reimburse']
 EMPTY = {
-    'version': '1.1.6',
+    'version': '1.1.7',
     'accounts': [],
     'categories': {k: [] for k in TYPES},
     'tags': {k: [] for k in TYPES},
@@ -54,7 +54,7 @@ assert not re.search(r'[0-9A-Za-z._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', final), 
 # 内置账单与资产已清除
 assert '"accounts":[]' in final and '"tx":[]' in final, '空骨架未生效'
 assert '便利店' not in final and 't13tibezl' not in final, '内置业务数据残留'
-assert 'data-version="1.1.6"' in final and '<title>资产管理中枢 v1.1.6</title>' in final
+assert 'data-version="1.1.7"' in final and '<title>资产管理中枢 v1.1.7</title>' in final
 # =====================================================================
 # 静态契约：分两类 ——
 #   ① 行为 / 数据契约（JS 函数、键名、事件绑定、原生桥、select 命中层等）逐条沿用；
@@ -669,10 +669,10 @@ assert _db_css and all('border-top' not in b and 'border-bottom' not in b for b 
     '日期条上下分割线都应移除（v1.5.2 起流水条上方那条线也不要）'
 # ---- v1.1.2（资产/字体）：系统字体方案 + 卡片左右宽度端口（对齐其他项目 / inkline-design） ----
 assert '--ink-page-x:12px;--ink-card-pad-x:12px;--ink-card-gap:8px;--ink-card-radius:var(--r-md);' in final, '卡片几何令牌缺失（--ink-page-x / --ink-card-pad-x / --ink-card-gap）'
-assert '.asset-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ink-card-gap,8px);padding:10px 0 0}' in final, '总览 / 资产三卡未走卡片间距 8 且未贴内容栅格'
+assert '.asset-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ink-card-gap,8px);padding:0}' in final, '总览 / 资产三卡未走卡片间距 8 且未贴内容栅格'
 assert '.asset-summary .card{background:var(--surface);border:1px solid var(--edge);border-radius:var(--ink-card-radius,var(--r-md));min-width:0;padding:11px var(--ink-card-pad-x,12px) 12px;text-align:center;line-height:1.3}' in final, '卡片内距未改为 11/12/12/12（Inkline 卡片规格）'
 assert 'border-radius:var(--ink-card-radius,var(--r-md))!important;padding:11px var(--ink-card-pad-x,12px) 12px!important;' in final, '主题层卡片内距未走 12px'
-assert 'body.tab-overview .flow{padding:8px 0 8px}' in final and 'body.tab-overview .flow{padding:12px 0}' in final, '总览页水平让位应归零（左右只留 body --ink-page-x）'
+assert 'body.tab-overview .flow{padding:0 0 8px}' in final and 'body.tab-overview .flow{padding:12px 0}' in final, '总览页水平让位应归零（左右只留 body --ink-page-x）'
 assert 'body.tab-overview .flow{padding:8px 10px 8px}' not in final, '旧 10px 二次内缩残留'
 assert '.asset-summary .card{padding:11px 12px 12px!important}' in final, '竖屏压缩档卡片左右仍应保持 12px'
 assert 'body{padding:14px 18px 0!important;--ink-card-gap:10px}' in final, '宽屏卡片间距应升 10px（Inkline ≥840 → 10）'
@@ -792,6 +792,14 @@ assert "col([1,3,6,8,5])" in final and "col([2,4,7,9])" in final and \
        "col([1,3,5,6,8])" not in final, \
     'v1.1.6 设置页左列顺序应为 坚果云/屏幕方向/分类/数据/日期行列显示（日期行列显示移到底下）'
 print('  [PASS] v1.1.6 平板横屏设置页契约（日期行列显示移到底下；左第3张分类 ↔ 右第3张标签平行）')
+
+# ---- v1.1.7：各页首卡与标题间距统一为账单页口径（首卡顶 = 顶栏底）+ 无账户资产页空态横跨两列 ----
+assert '.asset-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ink-card-gap,8px);padding:0}' in final and \
+       'body.tab-overview .flow{padding:0 0 8px}' in final, \
+    'v1.1.7 总览 / 资产首卡顶距未对齐账单页（asset-summary padding-top 0 / 总览 flow 顶 0）'
+assert 'body.tab-asset .flow .asset-list .asset-empty{grid-column:1 / -1}' in final, \
+    'v1.1.7 平板横屏资产页无账户时 .asset-empty 未横跨两列（会把分组卡挤成错位）'
+print('  [PASS] v1.1.7 首卡顶距统一契约（总览 / 资产 = 账单页同 0 顶距）+ 无账户资产页空态横跨两列')
 
 print('  [PASS] UI 重构契约（设计令牌 / 悬浮 dock / bottom sheet / 类型徽标 / 宽屏侧栏 / 顶栏五格 / 资产页隐藏合计）')
 

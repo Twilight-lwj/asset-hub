@@ -1745,6 +1745,48 @@ const SET_HELPERS = () => {
   ok('Y4 v1.1.4 平板横屏总览：三块本年网格 12 个月排成一行（每块 1 行），单格约 76px、无截断',
      ovLand.n === 36 && ovLand.rows.length === 3 && ovLand.rows.every(r => r === 1)
      && Math.abs(ovLand.w - 76) < 1 && ovLand.overflow === 0, ovLand);
+
+  /* ===== Z) v1.1.7：各页首卡顶距统一账单页口径 + 无账户资产页不错位（真实 DOM，1024×768） ===== */
+  const firstTops = {};
+  for (const [tab, id, sel] of [['overview','tabOv','#flow .ov-cards .card'],['bill','tabBill','#cal'],
+                                ['asset','tabAsset','#assetSummary .card'],['settings','tabSet','#settingsBody .set-sec']]) {
+    await wp.evaluate(id => { document.getElementById(id).click(); window.scrollTo(0,0); }, id);
+    await wait(220);
+    firstTops[tab] = await wp.evaluate(sel => {
+      const tb = document.querySelector('.topbar').getBoundingClientRect();
+      const c = document.querySelector(sel).getBoundingClientRect();
+      return {top:+c.top.toFixed(2), tb:+(tb.bottom).toFixed(2)};
+    }, sel);
+  }
+  ok('Z1 v1.1.7 四页首卡顶距统一为账单页口径：总览 / 账单 / 资产 / 设置首卡 top 均 = 顶栏底 50.6（不再有 +8 / +10 额外留白）',
+     ['overview','bill','asset','settings'].every(t => Math.abs(firstTops[t].top - 50.6) < 0.05
+       && Math.abs(firstTops[t].top - firstTops[t].tb) < 0.05
+       && Math.abs(firstTops[t].top - firstTops.bill.top) < 0.05), firstTops);
+  await wp.evaluate(() => {
+    window.__bakAcct = DB.accounts; DB.accounts = [];
+    document.getElementById('tabAsset').click(); window.scrollTo(0,0);
+  });
+  await wait(240);
+  const emptyA = await wp.evaluate(() => {
+    const R = e => { if(!e) return null; const r=e.getBoundingClientRect(); return {x:+r.left.toFixed(1),y:+r.top.toFixed(1),w:+r.width.toFixed(1),b:+r.bottom.toFixed(1)}; };
+    const list = document.querySelector('#flow .asset-list');
+    const em = document.querySelector('#flow .asset-empty');
+    return {list:R(list), empty:R(em), gridCol: em ? getComputedStyle(em).gridColumn : null,
+      groups:[...document.querySelectorAll('#flow .asset-group')].map(R),
+      sum:[...document.querySelectorAll('#assetSummary .card')].map(R),
+      sw:document.documentElement.scrollWidth, cw:document.documentElement.clientWidth};
+  });
+  ok('Z2 v1.1.7 无账户资产页：空态横跨两列（grid-column 1/-1，宽 914），下方资产 / 信贷两卡同 y 并列各 452（gap 10），无错位与横向溢出',
+     !!emptyA.empty && emptyA.gridCol === '1 / -1'
+     && Math.abs(emptyA.empty.w - 914) < 1
+     && emptyA.groups.length === 2
+     && Math.abs(emptyA.groups[0].y - emptyA.groups[1].y) < 1
+     && Math.abs(emptyA.groups[0].w - 452) < 1 && Math.abs(emptyA.groups[1].w - 452) < 1
+     && Math.abs(emptyA.groups[1].x - (emptyA.groups[0].x + emptyA.groups[0].w + 10)) < 1
+     && emptyA.groups[0].y >= emptyA.empty.b
+     && emptyA.sw <= emptyA.cw, emptyA);
+  await wp.evaluate(() => { DB.accounts = window.__bakAcct; delete window.__bakAcct; document.getElementById('tabAsset').click(); });
+  await wait(200);
   await wp.evaluate(() => { document.getElementById('tabAsset').click(); });
   await wait(200);
 

@@ -330,6 +330,11 @@ ok('v1.5 字号分级：手机 --fs clamp(12px,3.2vw,14px)，宽屏 clamp(14px,1
 ok('UI重构 平板/桌面内容列随视口增长（clamp 560 / 100vw−220 / 860），不再按字号等比锁死', html.includes('--pad-w:clamp(560px,calc(100vw - 200px),940px)'))
 ok('UI重构 .app 放宽到 --pad-w（状态栏安全区由 .topbar 顶内距承担）；.sheet 在桌面为居中对话框（≤600px）', html.includes('.app{max-width:var(--pad-w);padding:0}') && html.includes('.topbar{padding:calc(10px + var(--sat,0px)) 0 8px!important') && html.includes('max-width:min(600px,92vw)'))
 ok('v1.5 流水区不按视口算最小高：flex:0 0 auto + overflow:visible，随页面滚动', html.includes('.flow{padding:0;flex:0 0 auto;overflow:visible}') && !html.includes('min-height:clamp(250px'))
+ok('v1.1.7 首卡顶距统一账单页口径（asset-summary 顶距 0 / 总览 flow 顶 0）+ 无账户资产页空态横跨两列',
+   html.includes('.asset-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ink-card-gap,8px);padding:0}')
+   && html.includes('body.tab-overview .flow{padding:0 0 8px}')
+   && html.includes('body.tab-asset .flow .asset-list .asset-empty{grid-column:1 / -1}')
+   && !html.includes('gap:var(--ink-card-gap,8px);padding:10px 0 0}'))
 ok('UI重构 输入框与选项命中层共用 --ctl-h（不会点击错位）', /\.fitem input,\.fitem select\{[^}]*height:var\(--ctl-h\)/.test(html) && html.includes('.sel-hit{position:absolute;left:0;right:0;bottom:0;height:var(--ctl-h)'))
 
 // ---- v1.2.2：手机端上移；v1.2.3：再上移 5.33px（静态契约 4 条） ----

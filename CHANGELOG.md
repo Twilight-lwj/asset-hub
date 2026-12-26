@@ -2,6 +2,14 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## 1.1.7 - 2026-12-26
+
+**首卡顶距统一为账单页口径；修复资产页无账户时的卡片错位**
+
+- **首卡顶距统一**：`.asset-summary` 顶部内距 `10px → 0`，总览 `body.tab-overview .flow` 改为 `padding:0 0 8px`；四页最上方卡片 top 均等于顶栏底（1024×768 实测 50.6px，标题底到卡顶 10px；768 竖屏 / 1440 桌面 60px；360 手机 39px），与账单页完全一致。
+- **无账户资产页错位**：根因是平板横屏 `.asset-list` 为两列栅格，而空态 `.asset-empty` 作为普通栅格项占掉第一列，把「资产账户」挤到右列、「信贷账户」掉到下一行左列；现加 `body.tab-asset .flow .asset-list .asset-empty{grid-column:1 / -1}` 让空态横跨整行，下方两卡恢复同 y 并列各 452px（gap 10）。
+- **回归**：`test-algorithm` 364/0、`test-amhub` 277/0、`test-apk-page` 62/0；`test-amhub.cjs` 新增 Z1（四页首卡 top 与顶栏底一致）/ Z2（无账户空态宽 914 跨两列 + 两分组同 y 均分）；`build-page.py` 新增 v1.1.7 契约。版本戳 1.1.7 / versionCode 26。
+
 ## 1.1.6 - 2026-12-26
 
 **平板横屏设置页：「日期行列显示」移到底下，分类 / 标签平行**

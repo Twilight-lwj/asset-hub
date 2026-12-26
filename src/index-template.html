@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<title>资产管理中枢 v1.1.6</title>
+<title>资产管理中枢 v1.1.7</title>
 <style>
 /* =====================================================================
    资产管理中枢 · UI 重构样式表
@@ -246,7 +246,7 @@ html[data-theme="dark"] .ico .ic-moon{display:block}
 /* ---------- 资产页（只读）：汇总卡 + 账户分组 ---------- */
 /* v1.0.13：资产页上下间距一律 10px —— 三卡之间、三卡与首个分组、分组之间
    原来分别是 8 / 24 / 10，看着一段松一段紧。 */
-.asset-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ink-card-gap,8px);padding:10px 0 0}
+.asset-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ink-card-gap,8px);padding:0}
 .asset-summary .card{background:var(--surface);border:1px solid var(--edge);border-radius:var(--ink-card-radius,var(--r-md));min-width:0;padding:11px var(--ink-card-pad-x,12px) 12px;text-align:center;line-height:1.3}
 .asset-summary .card span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .asset-summary .card .lab{font-size:.8em;color:var(--muted)}
@@ -1125,7 +1125,7 @@ html[data-theme="dark"] .toast{background:#ededed!important;color:#000000!import
    栏高 48 / 内衬 3 / 滑块 34 / 格上限 72 / 图标 22（对齐 Inkline 版式引擎）；选中只由白色滑块表达，
    图标颜色不随选中变化。横屏 / 平板 / 桌面沿用顶栏药丸页签。 */
 /* v1.1.1：竖屏手机压缩总览纵向节奏，让状态栏 / 手势条都在位时整页仍完整显示三块本年网格 */
-body.tab-overview .flow{padding:8px 0 8px}
+body.tab-overview .flow{padding:0 0 8px}
 .ov-cards + .ov-cards{margin-top:6px!important}
 .asset-summary .card{padding:11px 12px 12px!important}
 .asset-summary .card .val{margin-top:4px!important}
@@ -1263,6 +1263,8 @@ body.tab-overview .flow{padding:8px 0 8px}
   body.tab-asset .flow .asset-list{
     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start;
   }
+  /* v1.1.7：无账户时 .asset-empty 横跨整行，下方「资产账户 / 信贷账户」两卡仍左右均分对齐 */
+  body.tab-asset .flow .asset-list .asset-empty{grid-column:1 / -1}
   /* ④ 设置页：左右两列各自独立堆叠（左：坚果云/屏幕/日期行列/分类/数据；右：明暗/添加/标签/账号） */
   body.tab-set .setpage-body{display:flex;flex-direction:row;gap:10px;align-items:flex-start}
   body.tab-set .setpage-body .set-col{display:flex;flex-direction:column;gap:10px;flex:1 1 0;min-width:0}
@@ -1304,7 +1306,7 @@ try {
 </script>
 </head>
 <body>
-<div class="app" data-app="资产管理中枢" data-version="1.1.6">
+<div class="app" data-app="资产管理中枢" data-version="1.1.7">
   <!-- v5：dock 移至顶栏（同账号管理中枢）：图标 | 资产管理中枢 | 总览 | 账单 | 资产 | 设置 -->
   <header class="topbar">
     <div class="brand"><b>资产管理中枢</b></div>
@@ -2589,7 +2591,7 @@ function dataForSync(){
   const o = JSON.parse(JSON.stringify(DB));
   if(o.settings){ delete o.settings.backup; delete o.settings.nutstore; }
   delete o.nutstore;
-  o.__app = '资产管理中枢'; o.__ver = 'v1.1.6'; o.__exportedAt = new Date().toISOString();
+  o.__app = '资产管理中枢'; o.__ver = 'v1.1.7'; o.__exportedAt = new Date().toISOString();
   return o;
 }
 /* v1.1.5（v1.1.6 起仅供设置页手动导出）：quiet=true 时静默返回结果名；

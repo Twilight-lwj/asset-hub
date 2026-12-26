@@ -37,7 +37,7 @@
 | 载体 | 构建输入 | 构建脚本 | 产物 |
 |---|---|---|---|
 | 网页版 | `src/index-template.html` | `src/build-page.py` | `src/index.html`（不入库） |
-| Android | `src/index.html` + `src/android/` | `src/android/build-apk.py` | `发行版/资产管理中枢-发行版1.1.6.apk` |
+| Android | `src/index.html` + `src/android/` | `src/android/build-apk.py` | `发行版/资产管理中枢-发行版1.1.7.apk` |
 | Linux | `src/index.html` + `src/linux/` | `src/linux/build-linux.sh` | `发行版/资产管理中枢-发行版1.0.3.AppImage` |
 
 ## 四、数据契约
@@ -45,7 +45,7 @@
 - `localStorage` 键前缀 `amhub_v100_`：`_db` / `_theme` / `_config` / `_nutstore` / `_autobackup` / `_added` / `_orientation`
 - 坚果云目录 `资产管理中枢`，主文件 `backup.json`
 - 备份文件名 `资产管理中枢_备份_YYYYMMDD_HHMMSS.json`
-- 导出 JSON 标记：`__app='资产管理中枢'`、`__ver='v1.1.6'`、`__exportedAt`（ISO 时间）
+- 导出 JSON 标记：`__app='资产管理中枢'`、`__ver='v1.1.7'`、`__exportedAt`（ISO 时间）
 
 详细口径（金额两端口径、账户余额推导、报销归属、优惠串统计位置等）见 [strategy.md](strategy.md)。
 
@@ -61,6 +61,8 @@
 - 平板横屏资产页：顶部三张汇总卡不动，下方「资产账户 / 信贷账户」两卡并列均分
 - 平板横屏设置页：删去旧的浮动说明文字，左右两列各自独立堆叠（左：坚果云服务 / 屏幕方向 / 分类 / 数据 / 日期行列显示；右：明暗切换 / 添加账户 / 标签 / 坚果云账号）——「日期行列显示」移到底下，左「分类」与右「标签」平行对齐（top 差 ≤2px），「数据」与「坚果云账号」同位；其余视口仍单列原序
 - 总览页三块本年网格：≥900px（平板横屏 / 桌面）12 个月排成一行 12 列（单格约 76–98px），900px 以下仍 6 列×2 行，≤620px 手机仍 4 列×3 行
+- 首卡顶距统一：总览 / 账单 / 资产 / 设置四页最上方卡片顶部均对齐顶栏底（与账单页同口径），不再有额外 8–18px 留白
+- 资产页无账户：平板横屏下空态提示横跨两列（`grid-column:1 / -1`），下方「资产账户 / 信贷账户」两卡仍左右并列等宽，不再被挤成错位
 - Android 手势条 edge-to-edge：首帧注入 `--sat` / `--sab`，内容延伸到导航条后方（`.app` 底部留 68px + `--sab`），弹层与 dock 离底按 `--sab` 避让
 
 ## 六、验证
@@ -69,6 +71,6 @@
 
 | 层 | 文件 | 覆盖 | 现状 |
 |---|---|---|---|
-| 口径断言 | `test-algorithm.js` | 统计口径、页面契约、版本戳（动态取 `build-apk.py`）、APK 内嵌一致性 | **376 PASS / 0 FAIL** |
-| 单页行为 | `test-amhub.cjs` | puppeteer 真浏览器 + 内置合成数据集，零准备可跑 | **275 PASS / 0 FAIL** |
+| 口径断言 | `test-algorithm.js` | 统计口径、页面契约、版本戳（动态取 `build-apk.py`）、APK 内嵌一致性 | **364 PASS / 0 FAIL** |
+| 单页行为 | `test-amhub.cjs` | puppeteer 真浏览器 + 内置合成数据集，零准备可跑 | **277 PASS / 0 FAIL** |
 | APK 内嵌页 | `test-apk-page.cjs` | 解包 APK 验证 `assets/index.html` 一致性、原生桥 / 备份 / 弹层 / 竖屏 dock 几何 | **62 PASS / 0 FAIL**（需先把当版 APK 放进 `发行版/`，否则取包阶段直接报错退出） |
