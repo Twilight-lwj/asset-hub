@@ -89,29 +89,43 @@ const ok = (n, c, e) => { if(c){pass++;console.log('PASS  '+n);} else {fail++;co
     return {n:window.__bars.length, uniq:[...new Set(window.__bars.map(x=>x.join('|')))]};
   });
   ok('A5 弹层开关重复刷系统栏（含延迟重试），颜色不跳变', A5.n >= 8 && A5.uniq.length === 1 && A5.uniq[0] === '#ffffffff|true', A5);
+  /* v1.1.0：竖屏手机（<560px）页签改为底部悬浮 Inkline dock（栏高 48 / 内衬 3 / 滑块 34 / 每格 72 / 图标 22） */
   const A6 = await p.evaluate(() => {
     const cs = e => getComputedStyle(e);
     const tok = v => { const d = document.createElement('div'); d.style.background = 'var(' + v + ')';
       document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; };
-    const bar = document.querySelector('.bottombar'), bs = cs(bar);
+    const R = v => Math.round(v * 100) / 100;
+    const bar = document.querySelector('.bottombar'), bs = cs(bar), dr = bar.getBoundingClientRect();
     const btns = [...bar.querySelectorAll('button')];
-    return {border:[bs.borderTopWidth, bs.borderRightWidth, bs.borderBottomWidth, bs.borderLeftWidth],
-            borderColor:bs.borderTopColor, radius:bs.borderTopLeftRadius, pad:bs.padding, gap:bs.gap,
-            bg:bs.backgroundColor, shadow:bs.boxShadow,
-            btnBorder:btns.map(e => cs(e).borderTopWidth),
+    const pill = bar.querySelector('.ink-dock-pill');
+    const pr = pill.getBoundingClientRect();
+    const ico = btns[0].querySelector('.dock-ico'), txt = btns[0].querySelector('.dock-txt');
+    return {border:bs.borderTopWidth, radius:bs.borderTopLeftRadius, pad:bs.padding, gap:bs.gap,
+            bg:bs.backgroundColor, shadow:bs.boxShadow, pos:bs.position,
+            bottom:R(innerHeight - dr.bottom), dockLeft:R(dr.left), dockW:R(dr.width),
+            btnBg:btns.map(e => cs(e).backgroundColor),
+            h:btns.map(e => R(e.getBoundingClientRect().height)),
+            w:btns.map(e => R(e.getBoundingClientRect().width)),
             btnRadius:btns.map(e => cs(e).borderTopLeftRadius),
-            h:btns.map(e => Math.round(e.getBoundingClientRect().height * 100) / 100),
-            w:btns.map(e => Math.round(e.getBoundingClientRect().width * 100) / 100),
-            dockH:getComputedStyle(document.documentElement).getPropertyValue('--dock-h').trim(),
-            surface:tok('--surface'), edge:tok('--edge'), accent:tok('--accent'),
-            accentSoft:tok('--accent-soft'), n:btns.length};
+            iconColor:ico ? cs(ico).color : null, iconW:ico ? R(ico.getBoundingClientRect().width) : 0,
+            txtDisp:txt ? cs(txt).display : null,
+            pill:{disp:cs(pill).display, w:R(pr.width), h:R(pr.height), bg:cs(pill).backgroundColor,
+                  radius:cs(pill).borderTopLeftRadius, left:R(pr.left - dr.left)},
+            sel:bar.getAttribute('data-sel'),
+            tokBg:tok('--ink-dock-solid-bg'), tokPill:tok('--ink-dock-solid-pill'), tokIcon:tok('--ink-dock-solid-icon'),
+            n:btns.length};
   });
-  /* v5：页签并入顶栏成一行药丸（static、容器透明无边框投影，键 28px 高 10px 圆角带 1px 发丝边、四键等宽） */
-  ok('A6 v5 顶栏药丸页签：四键等宽 28px 高、10px 圆角 + 1px 发丝边，容器透明无边框投影',
-     A6.n === 4 && A6.border.every(w => w === '0px') && A6.bg === 'rgba(0, 0, 0, 0)'
-     && A6.pad === '0px' && A6.gap === '6px' && A6.shadow === 'none' && A6.radius === '16px'
-     && A6.h.every(h => h === 28) && A6.btnBorder.every(w => w === '1px')
-     && A6.btnRadius.every(r => r === '10px') && new Set(A6.w).size === 1, A6);
+  ok('A6 v1.1.0 竖屏悬浮 dock：胶囊 48 高/内衬 3/999px、离底 8、宽 294 居中；四键 72×48 透明底、图标 22px 黑色、文字隐藏；滑块 48×34 白色居首格',
+     A6.n === 4 && A6.pos === 'fixed' && A6.border === '0px' && A6.radius === '999px'
+     && A6.pad === '3px' && A6.gap === '0px' && A6.bg === A6.tokBg
+     && /4px 6px/.test(A6.shadow) && A6.bottom === 8 && A6.dockW === 294 && A6.dockLeft === 88
+     && A6.h.every(h => h === 48) && A6.w.every(w => w === 72)
+     && A6.btnRadius.every(r => r === '12px') && A6.btnBg.every(c => c === 'rgba(0, 0, 0, 0)')
+     && A6.iconColor === A6.tokIcon && A6.iconColor === 'rgb(0, 0, 0)' && A6.iconW === 22
+     && A6.txtDisp === 'none' && A6.sel === 'overview'
+     && A6.pill.disp === 'block' && A6.pill.w === 48 && A6.pill.h === 34
+     && A6.pill.bg === A6.tokPill && A6.pill.bg === 'rgb(255, 255, 255)'
+     && A6.pill.radius === '999px' && A6.pill.left === 15, A6);
 
   // v1.1.3：备份 / 恢复 / 明暗 / 新增账户 全部收进设置整页（顶栏已下线）
   const B = await p.evaluate(async () => {
@@ -142,11 +156,12 @@ const ok = (n, c, e) => { if(c){pass++;console.log('PASS  '+n);} else {fail++;co
   const E = await p.evaluate(() => ({
     asset:!!document.querySelector('#assetSummary'),
     dock:getComputedStyle(document.querySelector('.bottombar')).position,
-    dockW:document.querySelector('.bottombar').getBoundingClientRect().width,
+    sel:document.getElementById('inkDock').getAttribute('data-sel'),
+    dockW:+document.querySelector('.bottombar').getBoundingClientRect().width.toFixed(1),
     panelW:document.querySelector('#cal').closest('.panel').getBoundingClientRect().width
   }));
-  ok('E1 v5 页签「资产」切换正常：页签条并入顶栏（static），不再是贴底悬浮栏',
-     E.asset && E.dock === 'static' && E.dockW < E.panelW, E);
+  ok('E1 v1.1.0 页签「资产」切换正常：竖屏 dock 仍悬浮（fixed、宽 294 居中），滑块索引落到资产',
+     E.asset && E.dock === 'fixed' && E.sel === 'asset' && E.dockW === 294 && E.dockW < E.panelW, E);
 
   // 坚果云：点「备份」应产生 8 参原生请求
   await p.evaluate(() => {
@@ -316,10 +331,22 @@ const ok = (n, c, e) => { if(c){pass++;console.log('PASS  '+n);} else {fail++;co
     const tok = v => { const d = document.createElement('div'); d.style.background = 'var(' + v + ')';
       document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; };
     const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const dock = document.querySelector('.bottombar');
+    const pill = dock.querySelector('.ink-dock-pill');
+    const tabs = [...dock.querySelectorAll('button')];
+    const actIdx = tabs.findIndex(b => b.classList.contains('active'));
+    const pcs = getComputedStyle(pill), dcs = getComputedStyle(dock);
+    const pm = new DOMMatrixReadOnly(pcs.transform);
+    const actIco = actIdx >= 0 ? tabs[actIdx].querySelector('.dock-ico') : null;
     return {theme:document.documentElement.getAttribute('data-theme'),
             btn:probe('#settingsBody .bx.cur'),
             idle:probe('#settingsBody [data-set="' + (dark ? 'day' : 'night') + '"]'),
             day:probe('.day.sel'), tab:probe('.tab.active'),
+            actIdx, dockBg:dcs.backgroundColor, dockShadow:dcs.boxShadow,
+            pillBg:pcs.backgroundColor, pillH:+pill.getBoundingClientRect().height.toFixed(1),
+            pillX:Math.round(pm.m41), tabIconColor:actIco ? getComputedStyle(actIco).color : null,
+            tokDockBg:tok('--ink-dock-solid-bg'), tokDockPill:tok('--ink-dock-solid-pill'),
+            tokDockIcon:tok('--ink-dock-solid-icon'),
             surface:tok('--surface'), ink:tok('--ink'), edge:tok('--edge'),
             accent:tok('--accent'), accentSoft:tok('--accent-soft'), onAccent:tok('--on-accent'),
             meta:document.querySelector('meta[name="theme-color"]').getAttribute('content'),
@@ -337,12 +364,15 @@ const ok = (n, c, e) => { if(c){pass++;console.log('PASS  '+n);} else {fail++;co
   });
   await settle();
   const K1 = await kProbe();
-  ok('K1 v5 白天：选中页签 / 选中日主色实心白字，明暗未选键面色 + ink 字 + 发丝边，系统栏不透明白',
+  ok('K1 v1.1.0 白天：dock 浅灰栏 + 白色滑块，选中键透明底黑色图标（选中只由滑块表达），明暗未选键面色 + ink 字 + 发丝边，系统栏不透明白',
      K1.theme === null
      && K1.idle && K1.idle.color === K1.ink && K1.idle.border !== 'rgba(0, 0, 0, 0)'
      && K1.btn && K1.btn.bg === K1.accent && K1.btn.color === K1.onAccent
      && K1.day && K1.day.bg === K1.accent && K1.day.color === K1.onAccent && K1.day.weight === '700'
-     && K1.tab && K1.tab.bg === K1.accent && K1.tab.color === K1.onAccent && K1.tab.weight === '700'
+     && K1.tab && K1.tab.bg === 'rgba(0, 0, 0, 0)' && K1.tab.color === K1.tokDockIcon && K1.tab.weight === '700'
+     && K1.dockBg === K1.tokDockBg && K1.dockBg === 'rgb(223, 227, 235)' && /4px 6px/.test(K1.dockShadow)
+     && K1.pillBg === K1.tokDockPill && K1.pillBg === 'rgb(255, 255, 255)' && K1.pillH === 34
+     && K1.tabIconColor === 'rgb(0, 0, 0)' && K1.actIdx >= 0 && K1.pillX === K1.actIdx * 72
      && K1.bars && K1.bars[0] === '#ffffffff' && K1.meta === '#ffffff', K1);
   const K2 = await p.evaluate(() => {
     document.getElementById('tabSet').click();
@@ -352,12 +382,15 @@ const ok = (n, c, e) => { if(c){pass++;console.log('PASS  '+n);} else {fail++;co
   });
   await settle();
   const K2p = await kProbe();
-  ok('K2 v5 夜晚：选中键 / 选中日 / 选中页签随令牌换深色主色实心白字，系统栏不透明黑、meta 同步',
+  ok('K2 v1.1.0 夜晚：dock 深灰栏 + 黑滑块、图标转白，选中键仍透明底；系统栏不透明黑、meta 同步',
      K2 && K2p.theme === 'dark'
      && K2p.btn && K2p.btn.bg === K2p.accent && K2p.btn.color === K2p.onAccent
      && K2p.idle && K2p.idle.color === K2p.ink && K2p.idle.border !== 'rgba(0, 0, 0, 0)'
      && K2p.day && K2p.day.bg === K2p.accent && K2p.day.color === K2p.onAccent && K2p.day.weight === '700'
-     && K2p.tab && K2p.tab.bg === K2p.accent && K2p.tab.color === K2p.onAccent && K2p.tab.weight === '700'
+     && K2p.tab && K2p.tab.bg === 'rgba(0, 0, 0, 0)' && K2p.tab.color === K2p.tokDockIcon && K2p.tab.weight === '700'
+     && K2p.dockBg === K2p.tokDockBg && K2p.dockBg === 'rgb(46, 46, 46)'
+     && K2p.pillBg === K2p.tokDockPill && K2p.pillBg === 'rgb(0, 0, 0)' && K2p.pillH === 34
+     && K2p.tabIconColor === 'rgb(255, 255, 255)' && K2p.pillX === K2p.actIdx * 72
      && K2p.bars && K2p.bars[0] === '#ff000000' && K2p.meta === '#000000', K2p);
   const K3 = await p.evaluate(() => {
     document.getElementById('tabSet').click();
@@ -367,31 +400,39 @@ const ok = (n, c, e) => { if(c){pass++;console.log('PASS  '+n);} else {fail++;co
   });
   await settle();
   const K3p = await kProbe();
-  ok('K3 v5 切回白天无残留：令牌全部复位（系统栏回 #ffffffff）',
+  ok('K3 v1.1.0 切回白天无残留：dock / 滑块 / 图标令牌全部复位（系统栏回 #ffffffff）',
      K3 && K3p.theme === null
      && K3p.idle.color === K3p.ink && K3p.idle.border !== 'rgba(0, 0, 0, 0)'
      && K3p.day.bg === K3p.accent && K3p.day.color === K3p.onAccent
-     && K3p.tab.bg === K3p.accent && K3p.tab.color === K3p.onAccent
+     && K3p.tab.bg === 'rgba(0, 0, 0, 0)' && K3p.tab.color === 'rgb(0, 0, 0)'
+     && K3p.dockBg === 'rgb(223, 227, 235)' && K3p.pillBg === 'rgb(255, 255, 255)'
      && K3p.bars && K3p.bars[0] === '#ffffffff', K3p);
   const K4 = await p.evaluate(() => {
     const bar = document.querySelector('.bottombar');
     const act = document.querySelector('.tab.active');
     const bs = getComputedStyle(bar), as = getComputedStyle(act);
     const af = getComputedStyle(act, '::after'), bf = getComputedStyle(bar, '::before');
+    const pill = bar.querySelector('.ink-dock-pill'), ps = getComputedStyle(pill);
+    const pr = pill.getBoundingClientRect(), br = bar.getBoundingClientRect();
+    const actIdx = [...bar.querySelectorAll('button')].findIndex(b => b.classList.contains('active'));
     const tok = v => { const d = document.createElement('div'); d.style.background = 'var(' + v + ')';
       document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; };
     return {barShadow:bs.boxShadow, barBorder:bs.borderTopWidth, barRadius:bs.borderTopLeftRadius,
             barPad:bs.padding, barGap:bs.gap, barBg:bs.backgroundColor, barEdge:bs.borderTopColor,
             actShadow:as.boxShadow, actBorder:as.borderBottomWidth, actRadius:as.borderTopLeftRadius,
-            actBg:as.backgroundColor, actColor:as.color, actWeight:as.fontWeight,
+            actBg:as.backgroundColor, actColor:as.color, actWeight:as.fontWeight, actIdx,
+            pillW:+pr.width.toFixed(1), pillH:+pr.height.toFixed(1),
+            pillLeft:+(pr.left - br.left).toFixed(1), pillBg:ps.backgroundColor, pillRadius:ps.borderTopLeftRadius,
             afterContent:af.content, beforeContent:bf.content,
             surface:tok('--surface'), edge:tok('--edge'), accentSoft:tok('--accent-soft'), accent:tok('--accent')};
   });
-  ok('K4 v5 页签条几何：透明容器无边框投影、无内距，键距 6px、10px 圆角带 1px 发丝边，选中键主色实心白字',
-     K4.barShadow === 'none' && K4.barBorder === '0px' && K4.barBg === 'rgba(0, 0, 0, 0)'
-     && K4.barPad === '0px' && K4.barGap === '6px'
-     && K4.actShadow === 'none' && K4.actBorder === '1px' && K4.actRadius === '10px'
-     && K4.actBg === K4.accent && K4.actColor === 'rgb(255, 255, 255)' && K4.actWeight === '700'
+  ok('K4 v1.1.0 dock 几何：999px 胶囊 + 内衬 3px + 0 间距 + 卡片投影；滑块 48×34 白底 999px 圆角随选中格位移，选中键透明底 12px 按压圆角图标不变色',
+     /4px 6px/.test(K4.barShadow) && K4.barBorder === '0px' && K4.barRadius === '999px'
+     && K4.barPad === '3px' && K4.barGap === '0px' && K4.barBg === 'rgb(223, 227, 235)'
+     && K4.actShadow === 'none' && K4.actBorder === '0px' && K4.actRadius === '12px'
+     && K4.actBg === 'rgba(0, 0, 0, 0)' && K4.actColor === 'rgb(0, 0, 0)' && K4.actWeight === '700'
+     && K4.pillW === 48 && K4.pillH === 34 && K4.pillRadius === '999px'
+     && K4.pillBg === 'rgb(255, 255, 255)' && Math.abs(K4.pillLeft - (15 + K4.actIdx * 72)) < 0.6
      && K4.afterContent === 'none' && K4.beforeContent === 'none', K4);
   /* ===== K5) v1.2.0 三处反色高亮归一（APK 内嵌页） ===== */
   const K5 = await p.evaluate(() => {
@@ -483,15 +524,16 @@ const ok = (n, c, e) => { if(c){pass++;console.log('PASS  '+n);} else {fail++;co
       appPT:getComputedStyle(document.querySelector('.app')).paddingTop,
       dockW:+bar.getBoundingClientRect().width.toFixed(1),
       dockLeft:+bar.getBoundingClientRect().left.toFixed(1),
+      dockBottom:+(innerHeight - bar.getBoundingClientRect().bottom).toFixed(1),
       dockPad:getComputedStyle(bar).padding,
       sheet:{pos:sc.position, bottom:sc.bottom, tr:sc.borderTopLeftRadius,
              br:sc.borderBottomLeftRadius, vis:sc.visibility},
       vw:document.documentElement.clientWidth
     };
   });
-  ok('K7b v5 360px 手机：body 上下内距 0 / 左右 10px，.app 顶 10px，页签条在顶栏右端；弹层为贴底 bottom sheet',
-     K7b.padTop === '0px' && K7b.padBottom === '0px' && K7b.appPT === '10px'
-     && K7b.dockW < 200 && K7b.dockLeft > 100 && K7b.dockPad === '0px'
+  ok('K7b v1.1.1 360px 竖屏手机：body 上下内距 0 / 左右 10px，.app 顶 0（状态栏 --sat 归顶栏），dock 悬浮居中（宽 294、内衬 3、离底 8）；弹层为贴底 bottom sheet',
+     K7b.padTop === '0px' && K7b.padBottom === '0px' && K7b.appPT === '0px'
+     && K7b.dockW === 294 && K7b.dockLeft === 33 && K7b.dockPad === '3px' && K7b.dockBottom === 8
      && K7b.sheet.pos === 'fixed' && K7b.sheet.bottom === '0px'
      && K7b.sheet.tr === '20px' && K7b.sheet.br === '0px' && K7b.sheet.vis === 'hidden', K7b);
   /* ===== K8) v1.2.5：平板竖屏贴顶 + 弹层垂直居中（APK 内嵌页） ===== */
@@ -507,9 +549,9 @@ const ok = (n, c, e) => { if(c){pass++;console.log('PASS  '+n);} else {fail++;co
             railW:+bar.getBoundingClientRect().width.toFixed(1),
             railLeft:+bar.getBoundingClientRect().left.toFixed(1),
             railRight:getComputedStyle(bar).borderRightWidth,
-            portrait:document.documentElement.outerHTML.indexOf('(orientation:portrait)') >= 0};
+            portrait:document.documentElement.outerHTML.indexOf('@media (orientation:portrait){') >= 0};
   });
-  ok('K8 v5 768px 平板：顶部留白只来自 body 14px（.app 无顶内距 / 无竖屏特判），页签条在顶栏右侧无发丝边',
+  ok('K8 v1.1.0 768px 平板竖屏（≥560px）不命中 dock 媒体查询：顶部留白只来自 body 14px，页签条在顶栏右侧无发丝边',
      K8.bodyPT === '14px' && K8.appPT === '0px' && K8.appTop === 14
      && K8.railW < 260 && K8.railLeft > 300 && K8.railRight === '0px' && !K8.portrait, K8);
   await p.click('#btnAdd');
@@ -539,11 +581,13 @@ const ok = (n, c, e) => { if(c){pass++;console.log('PASS  '+n);} else {fail++;co
   await new Promise(r => setTimeout(r, 260));
   const K9b = await p.evaluate(() => {
     const f = s => parseFloat(getComputedStyle(document.querySelector(s)).fontSize);
+    const ico = document.querySelector('.bottombar .dock-ico');
     return {fs:parseFloat(getComputedStyle(document.body).fontSize), rail:f('.bottombar>button'),
+            iconW:ico ? +ico.getBoundingClientRect().width.toFixed(1) : 0,
             month:f('.month-label'), day:f('.date-label')};
   });
-  ok('K9b v5 360px：正文 12px（月 16 / 日期 12 / 页签 12）',
-     K9b.fs === 12 && K9b.rail === 12 && K9b.month === 16 && K9b.day === 12, K9b);
+  ok('K9b v1.1.0 360px：正文 12px（月 16 / 日期 12），dock 键文字隐藏（font-size 0）、图标 22px',
+     K9b.fs === 12 && K9b.rail === 0 && K9b.iconW === 22 && K9b.month === 16 && K9b.day === 12, K9b);
   /* ===== K10) v1.2.7：记账页四类选项按字数排序 ===== */
   const KDB = {version:'1.2.8',
     accounts:[{id:'a1',name:'招商银行储蓄卡',kind:'asset',opening:900},
@@ -629,37 +673,47 @@ const ok = (n, c, e) => { if(c){pass++;console.log('PASS  '+n);} else {fail++;co
       appPadB: appPadB
     };
   });
-  ok('K12 v5 内嵌页无页脚版本行（无 .ver 节点 / 无 .ver 规则 / 正文无「资产管理中枢 vX.Y.Z」），.app 无底内距',
-     !K12.hasVer && !K12.verRules && K12.text.length === 0 && Math.abs(K12.appPadB) < 0.01, K12);
+  ok('K12 v1.1.0 内嵌页无页脚版本行（无 .ver 节点 / 无 .ver 规则 / 正文无「资产管理中枢 vX.Y.Z」），.app 底部留 68px 给悬浮 dock',
+     !K12.hasVer && !K12.verRules && K12.text.length === 0
+     && Math.abs(K12.appPadB - 68) < 0.6, K12);
 
-  /* ===== K13) UI 重构：dock 从贴底四框改成离底 8px 的悬浮胶囊（盒高 66 / 内距 6 / 键高 52） ===== */
+  /* ===== K13) v1.1.0 竖屏 Inkline dock：离底 8px 悬浮胶囊（盒高 48 / 内衬 3 / 滑块 34 / 每格 72） ===== */
   await p.setViewport({width:360, height:791});
   await new Promise(r => setTimeout(r, 240));
   const K13 = await p.evaluate(() => {
     const dock = document.querySelector('.bottombar');
     const cs = getComputedStyle(dock);
     const btns = [...dock.querySelectorAll('button')];
+    const pill = dock.querySelector('.ink-dock-pill');
     const R = v => Math.round(v * 100) / 100;
     const btnBottom = Math.max(...btns.map(e => e.getBoundingClientRect().bottom));
-    const dr = dock.getBoundingClientRect();
+    const dr = dock.getBoundingClientRect(), pr = pill.getBoundingClientRect();
     return {
       vh: innerHeight, gapBtnToVH: R(innerHeight - btnBottom),
       dockH: R(dr.height), dockTop: R(dr.top), dockBottom: R(dr.bottom),
+      dockLeft: R(dr.left), dockW: R(dr.width),
       padTop: cs.paddingTop, padLeft: cs.paddingLeft, padB: cs.paddingBottom,
       gap: cs.gap, radius: cs.borderTopLeftRadius,
       btnH: btns.map(e => R(e.getBoundingClientRect().height)),
       btnW: btns.map(e => R(e.getBoundingClientRect().width)),
       btnRadius: btns.map(e => getComputedStyle(e).borderTopLeftRadius),
+      pillW: R(pr.width), pillH: R(pr.height), pillLeft: R(pr.left - dr.left),
+      actIdx: btns.findIndex(b => b.classList.contains('active')),
       panelBottom: R(document.querySelector('.panel').getBoundingClientRect().bottom)
     };
   });
-  ok('K13 v5 页签条在顶栏内（盒高 28px、无内距），不再贴底悬浮',
-     K13.dockH === 28 && K13.padTop === '0px' && K13.padB === '0px' && K13.gapBtnToVH > 600, K13);
-  ok('K13b v5 页签条四键等宽 28px、10px 圆角、键距 6px，无内距；面板在其下方不重叠',
-     K13.padTop === '0px' && K13.padLeft === '0px' && K13.padB === '0px'
-     && K13.gap === '6px' && K13.btnH.length === 4 && K13.btnH.every(h => h === 28)
-     && new Set(K13.btnW).size === 1 && K13.btnRadius.every(r => r === '10px')
-     && K13.panelBottom > K13.dockBottom, K13);
+  ok('K13 v1.1.0 竖屏 dock 离底 8px 悬浮：盒高 48px、内衬 3px、999px 胶囊、宽 294 居中',
+     K13.dockH === 48 && K13.padTop === '3px' && K13.padB === '3px'
+     && K13.dockBottom === K13.vh - 8 && K13.gapBtnToVH === 8
+     && K13.dockW === 294 && K13.dockLeft === 33
+     && K13.radius === '999px' && K13.gap === '0px', K13);
+  ok('K13b v1.1.0 dock 四键等宽 72px、高 48px、12px 按压圆角；滑块 48×34 随选中格位移；面板在 dock 上方不重叠',
+     K13.btnH.length === 4 && K13.btnH.every(h => h === 48)
+     && new Set(K13.btnW).size === 1 && K13.btnW.every(w => w === 72)
+     && K13.btnRadius.every(r => r === '12px')
+     && K13.pillW === 48 && K13.pillH === 34
+     && Math.abs(K13.pillLeft - (15 + K13.actIdx * 72)) < 0.6
+     && K13.panelBottom <= K13.dockTop, K13);
 
   /* ---- K14 v1.3.1：产物内嵌页的标签列对齐（不只是源码，APK 里也要生效） ---- */
   const K14 = await p.evaluate(() => {
@@ -774,9 +828,9 @@ const ok = (n, c, e) => { if(c){pass++;console.log('PASS  '+n);} else {fail++;co
      && K15.nCells === 36 && K15.entries === 0
      && K15.labels.join(',') === '1,2,3,4,5,6,7,8,9,10,11,12'
      && K15.src.indexOf('<span>分类支出</span>') < 0, K15);
-  ok('v5 三块本年卡：14px 圆角 + --surface 底 + 1px 发丝边，块间 10px，格子 1px --edge 网格线',
+  ok('v5 三块本年卡：14px 圆角 + --surface 底 + 1px 发丝边，块间 9px（竖屏压紧档），格子 1px --edge 网格线',
      K15.borderTop.every(w => w === '1px') && K15.gaps.length === 2
-     && K15.gaps.every(g => Math.abs(g - 10) < 0.6)
+     && K15.gaps.every(g => Math.abs(g - 9) < 0.6)
      && K15.heatRadius.every(r => r === '14px') && K15.heatBg === 'rgb(238, 240, 244)'
      && K15.cellBorder === '1px' && K15.cellColor === 'rgb(212, 217, 226)',
      {tops:K15.borderTop, gaps:K15.gaps, radius:K15.heatRadius, bg:K15.heatBg, cell:[K15.cellBorder,K15.cellColor]});
@@ -784,14 +838,19 @@ const ok = (n, c, e) => { if(c){pass++;console.log('PASS  '+n);} else {fail++;co
      K15.sepColor === 'rgb(194, 201, 214)' && K15.titleFs === '11.5px'
      && K15.tabW === '700' && K15.tabWI === '600' && K15.tabFs === K15.tabFsI,
      {sep:[K15.sepFs,K15.sepColor], title:K15.titleFs, tab:[K15.tabW,K15.tabWI]});
-  ok('v5 页签条无旧 top:-6px 偏移，盒高 28px、无内距',
+  ok('v1.1.0 竖屏 dock 无旧 top:-6px 偏移，盒高 48px、内衬 3px、离底 8px',
      K15.btnTop.every(t => t === 'auto' || t === '0px')
      && K15.src.indexOf('top:-6px') < 0
-     && K15.dockH === 28 && K15.dockPadB === '0px', K15);
+     && K15.dockH === 48 && K15.dockPadB === '3px' && K15.btnGap === 8, K15);
   ok('K15g 6 列网格、本年格已取消、无深浅、月份格不可点',
      K15.src.indexOf('grid-template-columns:repeat(6,minmax(0,1fr))') >= 0
      && K15.src.indexOf('ov-year') < 0
      && K15.src.indexOf('data-ov-month') < 0 && K15.src.indexOf('--heat') < 0, K15.nCells);
+  ok('K15h v1.1.4 宽屏单行月份样式已进 APK 内嵌页（≥900px 12 列），手机仍 4 列三行',
+     K15.src.indexOf('@media (min-width:900px){') >= 0
+     && K15.src.indexOf('grid-template-columns:repeat(12,minmax(0,1fr))') >= 0
+     && K15.src.indexOf('.ov-cell:nth-child(12n){border-right:0}') >= 0
+     && K15.src.indexOf('grid-template-columns:repeat(4,minmax(0,1fr))') >= 0);
 
   /* ===== K16) UI 重构：v1.1.3 三级圆角 15/12/10px，三页面板统一面色卡片 ===== */
   const K16 = await p.evaluate(() => {
@@ -830,9 +889,9 @@ const ok = (n, c, e) => { if(c){pass++;console.log('PASS  '+n);} else {fail++;co
      && K16.panelBg === 'rgba(0, 0, 0, 0)'
      && K16.heat.length === 3 && K16.heat.every(v => v === '14px') && K16.heatOv === 'hidden', K16);
   const pxN = v => parseFloat(v);          // Node 侧取数值
-  ok('v5 控件 10px 圆角、月份格保持直角、四页签 10px 圆角',
+  ok('v1.1.0 控件 10px 圆角、月份格保持直角、竖屏 dock 四键按压圆角 12px',
      K16.bx === 10 && K16.cell.length === 1 && pxN(K16.cell[0]) === 0
-     && K16.btn.length === 4 && K16.btn.every(b => b.join('/') === '10px/10px/10px/10px'), K16);
+     && K16.btn.length === 4 && K16.btn.every(b => b.join('/') === '12px/12px/12px/12px'), K16);
 
   /* ===== K17) v1.4.3：内嵌页顶栏六格 + 总览 0 值不加号 ===== */
   const K17 = await p.evaluate(() => {
@@ -850,26 +909,27 @@ const ok = (n, c, e) => { if(c){pass++;console.log('PASS  '+n);} else {fail++;co
       hasAdd: document.querySelectorAll('#flow #btnAddAccount').length
     };
     document.getElementById('tabSet').click();
-    const secs = [...document.querySelectorAll('#settingsBody .set-sec')].slice(0, 4);
+    const secs = [...document.querySelectorAll('#settingsBody .set-sec')].slice(0, 5);
     const btns = secs.flatMap(s => [...s.querySelectorAll('.bx')]);
     const body = document.getElementById('settingsBody');
     Object.assign(r, {
-      secTitles: secs.map(s => s.querySelector('h3').textContent.trim()),
+      secTitles: secs.map(s => (s.querySelector('h3').childNodes[0].nodeValue || '').trim()),
       btnIds: btns.map(b => b.getAttribute('data-set')),
       h: btns.map(b => +R(b).height.toFixed(2)),
       w: btns.map(b => +R(b).width.toFixed(2)),
+      cardEq: secs.map(s => { const ws = [...s.querySelectorAll('.bx')].map(b => R(b).width);
+        return Math.max.apply(null, ws) - Math.min.apply(null, ws) < 0.6; }),
       bodyScroll: body.scrollWidth, bodyClient: body.clientWidth
     });
     document.getElementById('tabBill').click();
     return r;
   });
-  const kr17 = a => Math.max.apply(null, a) - Math.min.apply(null, a);
-  ok('K17 v5 顶栏存在（品牌 + 四药丸页签）；设置页四张功能卡顺序不变，键高 28px、同卡等宽',
+  ok('K17 v1.1.0 顶栏存在（品牌 + 四药丸页签）；设置页五张功能卡顺序不变，键高 28px、同卡等宽（含屏幕方向三键）',
      K17.noTopbar === false
-     && JSON.stringify(K17.secTitles) === JSON.stringify(['坚果云服务','明暗切换','添加账户','日期行列显示'])
-     && ['backup','restore','day','night','acct-asset','acct-credit','rows2','rows4'].every(k => K17.btnIds.includes(k))
+     && JSON.stringify(K17.secTitles) === JSON.stringify(['坚果云服务','明暗切换','屏幕方向','添加账户','日期行列显示'])
+     && ['backup','restore','day','night','ori-system','ori-portrait','ori-landscape','acct-asset','acct-credit','rows2','rows4'].every(k => K17.btnIds.includes(k))
      && K17.h.every(v => Math.abs(v - 28) < 0.6)
-     && Math.abs(K17.w[0] - K17.w[1]) < 0.6 && Math.abs(K17.w[6] - K17.w[7]) < 0.6, K17);
+     && K17.cardEq.length === 5 && K17.cardEq.every(Boolean), K17);
   ok('K17b v1.4.3 内嵌页无横向溢出，资产页内已无新增账户按钮（新增入口在设置页）',
      K17.bodyScroll <= K17.bodyClient + 1 && K17.hasAdd === 0, K17);
   ok('K17c v1.4.3 内嵌页金额带号：非 0 值必带 +/-，0 仍是 0.00，36 格无一被截断',

@@ -31,6 +31,8 @@ import java.util.regex.Pattern;
  * 页面原生桥，接口名必须是 AmhubAndroid —— 与页面里的调用保持一致：
  *
  *   AmhubAndroid.setSystemBars(colorHex, dark)
+ *   AmhubAndroid.getSafeArea()                     → 同步返回 "top,bottom"（CSS px）
+ *   AmhubAndroid.setOrientation(mode)              → system / portrait / landscape
  *   AmhubAndroid.exportBackup(name, json)
  *   AmhubAndroid.nsRequest(id, method, user, pass, path, probe, body, keep)
  *       → 完成后回调页面 window.__amhubNsDone(id, status, jsonBody)
@@ -67,6 +69,23 @@ public class AmhubBridge {
         if (act == null || act.isFinishing()) return;
         act.runOnUiThread(new Runnable() {
             @Override public void run() { act.applySystemBars(color, dark); }
+        });
+    }
+
+    /** 同步返回系统栏安全区（CSS 像素，字符串 "top,bottom"）。
+     *  供页面首帧脚本在首次绘制前设好 --sat/--sab，避免顶栏先冲进状态栏再被弹下来。 */
+    @JavascriptInterface
+    public String getSafeArea() {
+        if (act == null) return "0,0";
+        return act.getSafeAreaCss();
+    }
+
+    /** 屏幕方向：landscape 横屏 / portrait 竖屏 / 其它 跟随系统。 */
+    @JavascriptInterface
+    public void setOrientation(final String mode) {
+        if (act == null || act.isFinishing()) return;
+        act.runOnUiThread(new Runnable() {
+            @Override public void run() { act.applyOrientation(mode); }
         });
     }
 

@@ -148,10 +148,11 @@ ok('UI重构 dock 四项用 gap 分隔、无负边距折叠', /\.bottombar\{[^}]
 ok('v1.1.2 系统栏刷白函数 + 生命周期监听',
    /function forceWhiteBars\(\)/.test(html) && /visibilitychange/.test(html) && /visualViewport/.test(html));
 ok('v1.5 弹层底部与 dock 都走 --sab（JS 注入实测值，回退 env(safe-area-inset-bottom)）',
-   /padding:0 16px calc\(16px \+ env\(safe-area-inset-bottom,0px\)\)/.test(html)
-   && /bottom:calc\(var\(--dock-gap\) \+ var\(--sab,env\(safe-area-inset-bottom,0px\)\)\)/.test(html))
-ok('v1.5 dock 移入顶栏后底部不再让位：body 底内距显式归零，左右仍 10px',
-   html.includes('padding:0 10px 0;') && html.includes('padding-bottom:0!important')
+   /padding:0 16px calc\(16px \+ var\(--sab,env\(safe-area-inset-bottom,0px\)\)\)/.test(html)
+   && /\.app\{padding-bottom:calc\(68px \+ var\(--sab, env\(safe-area-inset-bottom, 0px\)\)\)\}/.test(html)
+   && /bottom:calc\(8px \+ var\(--sab, env\(safe-area-inset-bottom, 0px\)\)\)/.test(html))
+ok('v1.5 dock 移入顶栏后底部不再让位：body 底内距显式归零，左右 12px（--ink-page-x）',
+   html.includes('padding:0 var(--ink-page-x,12px) 0;') && html.includes('padding-bottom:0!important')
    && !/bottom:calc\(86px/.test(html) && !/calc\(86px \+ env/.test(html))
 ok('v1.1.2 浅色配色与深色模式兜底',
    html.includes('color-scheme:light') && html.includes('prefers-color-scheme: dark'));
@@ -327,12 +328,12 @@ ok('v1.2.1 平板断点为 >=560px（普通手机 <=480 CSS px 不命中）',
    html.includes('@media (min-width:560px){'));
 ok('v1.5 字号分级：手机 --fs clamp(12px,3.2vw,14px)，宽屏 clamp(14px,1.5vw,17px)', html.includes('--fs:clamp(14px,1.5vw,17px)') && html.includes('--fs:clamp(12px,3.2vw,14px)'))
 ok('UI重构 平板/桌面内容列随视口增长（clamp 560 / 100vw−220 / 860），不再按字号等比锁死', html.includes('--pad-w:clamp(560px,calc(100vw - 200px),940px)'))
-ok('UI重构 .app 放宽到 --pad-w 并保留状态栏安全区；.sheet 在桌面为居中对话框（≤600px）', html.includes('.app{max-width:var(--pad-w);padding:var(--sat,env(safe-area-inset-top,0px)) 0 0}') && html.includes('max-width:min(600px,92vw)'))
-ok('v1.5 流水区不按视口算最小高：flex:0 0 auto + overflow:visible，随页面滚动', html.includes('.flow{padding:0 10px;flex:0 0 auto;overflow:visible}') && !html.includes('min-height:clamp(250px'))
+ok('UI重构 .app 放宽到 --pad-w（状态栏安全区由 .topbar 顶内距承担）；.sheet 在桌面为居中对话框（≤600px）', html.includes('.app{max-width:var(--pad-w);padding:0}') && html.includes('.topbar{padding:calc(10px + var(--sat,0px)) 0 8px!important') && html.includes('max-width:min(600px,92vw)'))
+ok('v1.5 流水区不按视口算最小高：flex:0 0 auto + overflow:visible，随页面滚动', html.includes('.flow{padding:0;flex:0 0 auto;overflow:visible}') && !html.includes('min-height:clamp(250px'))
 ok('UI重构 输入框与选项命中层共用 --ctl-h（不会点击错位）', /\.fitem input,\.fitem select\{[^}]*height:var\(--ctl-h\)/.test(html) && html.includes('.sel-hit{position:absolute;left:0;right:0;bottom:0;height:var(--ctl-h)'))
 
 // ---- v1.2.2：手机端上移；v1.2.3：再上移 5.33px（静态契约 4 条） ----
-ok('v1.5 手机端顶距：body 顶 0 / .app 顶 calc(10px + --sat)（单一档，不再按 360 分档）', html.includes('padding:0 10px 0;') && html.includes('padding:calc(10px + var(--sat,0px)) 0 0;position:relative}') && !html.includes('5.67px'))
+ok('v1.1.2 手机端顶距对齐回测中枢 + 左右 12px 栅格：body 顶 0 / .app 顶 0 / .topbar 顶 calc(10px + --sat) 且左右 0', html.includes('padding:0 var(--ink-page-x,12px) 0;') && html.includes('padding:0;position:relative}') && html.includes('.topbar{padding:calc(10px + var(--sat,0px)) 0 8px!important') && !html.includes('5.67px'))
 ok('v1.2.3 旧顶距无残留（body 顶 4px / .app 顶 7px / .app 顶 9px 均不再出现）',
    !html.includes('padding:4px 10px calc(112px') && !html.includes('.app{padding:7px}')
    && !html.includes('padding:9px 9px 7px'));
@@ -347,8 +348,8 @@ ok('v1.5 页签并入顶栏：static 药丸行 + 四项等分（「记账」主�
 ok('UI重构 平板侧栏四周统一发丝边（无顶 / 右分隔线特判）', !html.includes('border-top:0;border-right:0;') && /\.bottombar\{[^}]*border:1px solid var\(--edge\)/.test(html))
 ok('UI重构 手机端弹层＝自底部滑出的 bottom sheet（隐藏时 translate(-50%,100%)，on 归 0）', html.includes('position:fixed;left:50%;bottom:0;top:auto;') && html.includes('.sheet.on{visibility:visible;transform:translate(-50%,0)}'))
 ok('UI重构 弹层四周同一发丝边（手机端只去底边，桌面四边完整）', html.includes('border:1px solid var(--edge);border-bottom:0;border-radius:20px 20px 0 0;') && html.includes('border-radius:20px;border-bottom:1px solid var(--edge);') && !html.includes('border-bottom-color:var(--paper)'))
-ok('UI重构 不再有「平板竖屏贴顶」特判（宽屏统一 14px 顶部留白）', !html.includes('(orientation:portrait)'))
-ok('v1.5 宽屏（≥560px）留白 14/18 左右等距且底部归零，与手机端 .app 顶 calc(10px + --sat) 互不波及', html.includes('body{padding:14px 18px 0!important}') && !html.includes('--rail-w') && html.includes('padding:calc(10px + var(--sat,0px)) 0 0;position:relative}'))
+ok('v1.1.0 不再有旧「平板竖屏贴顶」特判（宽屏统一 14px 顶部留白）；竖屏 dock 媒体查询限定手机宽', !html.includes('@media (orientation:portrait){') && html.includes('@media (orientation:portrait) and (max-width:559.98px){'))
+ok('v1.5 宽屏（≥560px）留白 14/18 左右等距且底部归零，状态栏安全区仍由 .topbar 顶内距承担', html.includes('body{padding:14px 18px 0!important;--ink-card-gap:10px}') && !html.includes('--rail-w') && html.includes('.topbar{padding:calc(10px + var(--sat,0px)) 0 8px!important'))
 ok('UI重构 旧边框粗细令牌 --bd 下线（边框一律 1px 实线，无 2px/3px 叠边）', !html.includes('--bd:') && !/border:\s*2px solid/.test(html) && !/border:\s*3px solid/.test(html) && !html.includes('var(--line)'))
 ok('v1.5 手机端基础规则：内容列上限 --col-w 520px + 字号 clamp(12px,3.2vw,14px)', html.includes('--col-w:520px') && html.includes('.app{width:100%;max-width:var(--col-w);') && html.includes('--fs:clamp(12px,3.2vw,14px)'))
 ok('v1.2.1 平板块位于基础规则之后（同特异性下可覆盖）',
@@ -400,17 +401,17 @@ ok('v1.2.7 空项始终排在最前，不参与排序',
 
 // ---- v1.2.8：固定外框（上方不动 / 下方流水滚动）+ 左右外扩 ----
 ok('v1.5 页面恢复整页滚动（不再锁死视口）：html height:100% / body min-height:100dvh', html.includes('html{background:var(--paper);height:100%}') && html.includes('min-height:100vh;min-height:100dvh;margin:0;') && !html.includes('height:100vh;height:100dvh;overflow:hidden;'))
-ok('v1.5 .app 竖向两段（顶栏 / 面板），整体随内容增长、由页面滚动', html.includes('.app{width:100%;max-width:var(--col-w);display:flex;flex-direction:column;padding:calc(10px + var(--sat,0px)) 0 0;position:relative}') && /\.panel\{[^}]*flex:0 0 auto;overflow:visible/.test(html))
+ok('v1.5 .app 竖向两段（顶栏 / 面板），整体随内容增长、由页面滚动', html.includes('.app{width:100%;max-width:var(--col-w);display:flex;flex-direction:column;padding:0;position:relative}') && /\.panel\{[^}]*flex:0 0 auto;overflow:visible/.test(html))
 ok('v1.2.8 日历 / 日期条 / 资产汇总卡片不参与伸缩（上方保存不动）',
    html.includes('.cal,.datebar,.asset-summary{flex:0 0 auto}'));
-ok('v1.5 流水区不再独占滚动（页面整页滚，flow overflow:visible）', html.includes('.flow{padding:0 10px;flex:0 0 auto;overflow:visible}') && !html.includes('min-height:250px'))
+ok('v1.5 流水区不再独占滚动（页面整页滚，flow overflow:visible）', html.includes('.flow{padding:0;flex:0 0 auto;overflow:visible}') && !html.includes('min-height:250px'))
 ok('v1.2.8 视口过矮（流水区 <220px）退回整页滚动，避免流水被挤成一条缝',
    html.includes('const FLOW_MIN = 220;')
    && html.includes("document.body.classList.toggle('page-scroll', tooShort);")
    && html.includes('body.page-scroll .flow{overflow:visible}'));
-ok('v1.1.4 手机端左右收口：body 左右 10px，内容与顶栏同宽对齐', html.includes('padding:0 10px 0;') && html.includes('.app{width:100%;max-width:var(--col-w);'))
+ok('v1.1.2 手机端左右收口：body 左右 --ink-page-x=12px（卡片左右吃满内容列，对齐其他项目），顶栏同宽对齐', html.includes('padding:0 var(--ink-page-x,12px) 0;') && html.includes('.app{width:100%;max-width:var(--col-w);'))
 ok('UI重构 「资产管理中枢」按键及其定宽声明仍不存在', !html.includes('.bx.brand{') && !html.includes('class="bx brand"') && !html.includes('id="btnBrand"'))
-ok('v1.1.2 平板/桌面内容列与边距：--pad-w 940 + body 14/18/0 左右等距（侧栏让位已随 v5 清除；顶距保留 --sat 安全区）', html.includes('--pad-w:clamp(560px,calc(100vw - 200px),940px)') && html.includes('body{padding:14px 18px 0!important}') && html.includes('.app{max-width:var(--pad-w);padding:var(--sat,env(safe-area-inset-top,0px)) 0 0}') && !html.includes('--rail-w'))
+ok('v1.1.2 平板/桌面内容列与边距：--pad-w 940 + body 14/18/0 左右等距（顶距 --sat 由 .topbar 承担）', html.includes('--pad-w:clamp(560px,calc(100vw - 200px),940px)') && html.includes('body{padding:14px 18px 0!important;--ink-card-gap:10px}') && html.includes('.app{max-width:var(--pad-w);padding:0}') && html.includes('.topbar{padding:calc(10px + var(--sat,0px)) 0 8px!important') && !html.includes('--rail-w'))
 
 // ---- v1.2.8：长按拖拽整体下线 ----
 ok('v1.2.8 长按拖拽四件套 / 占位块 / 浮起副本 / 抑制变量全部下线',
@@ -463,7 +464,7 @@ ok('v1.2.9 起版本号仍可从 title / data-version / __ver 读到（只是不
    html.includes('<title>资产管理中枢 v' + VER + '</title>') && html.includes('data-version="' + VER + '"')
    && html.includes("o.__ver = 'v" + VER + "'"));
 ok('v1.5 面板去框后随文档自然下延，不用负 margin / 绝对定位硬塞', !html.includes('.panel{margin-bottom:-') && !/\.panel\{[^}]*position:absolute/.test(html) && /\.panel\{[^}]*border-radius:0;\s*box-shadow:none/.test(html))
-ok('v1.5 让位语义：body 底内距归零 / .app 顶距走 --sat，面板下延不靠贴边换取', html.includes('padding-bottom:0!important') && html.includes('padding:calc(10px + var(--sat,0px)) 0 0;position:relative}'))
+ok('v1.5 让位语义：body 底内距归零 / 状态栏 --sat 走 .topbar 顶内距', html.includes('padding-bottom:0!important') && html.includes('.topbar{padding:calc(10px + var(--sat,0px)) 0 8px!important'))
 
 // ---- v1.2.10：dock 底部内距 4→2px（按钮下边框到屏幕底边间距减半），body 让位 56→54px ----
 ok('v1.5 手机端不再有离屏间距：页签在顶栏，--dock-gap 仅留给宽屏侧栏与旧规则', html.includes('--dock-gap:8px') && html.includes('.bottombar{position:static;') && !html.includes('calc(86px + env('))
@@ -475,7 +476,7 @@ ok('UI重构 dock 四项等分 flex:1 1 0（手机端），旧固定宽零残留
 ok('v5 侧栏贴左悬浮整套下线（无 left:14px/right:auto 的竖栏定位）', !html.includes('left:14px;right:auto;top:14px;bottom:auto;transform:none;'))
 
 // ---- v1.3.0：面板↔dock 呼吸位 16→8px（只调 body 让位，dock 与 .app 底内距一字未动） ----
-ok('v1.5 底栏上移后不再计算让位：body 底内距归零（面板随文档下延）', html.includes('padding:0 10px 0;') && html.includes('padding-bottom:0!important'))
+ok('v1.5 底栏上移后不再计算让位：body 底内距归零（面板随文档下延）', html.includes('padding:0 var(--ink-page-x,12px) 0;') && html.includes('padding-bottom:0!important'))
 ok('UI重构 旧让位值 46/54/56/112px 零残留', !html.includes('calc(46px + env') && !html.includes('calc(54px + env') && !html.includes('calc(56px + env') && !html.includes('calc(112px + env'))
 ok('v1.3.0 下移靠 flex 自然吃掉高度，未用负 margin / 绝对定位 / 负 bottom 硬拽',
    !html.includes('.panel{margin-bottom:-') && !/\.panel\{[^}]*position:absolute/.test(html)
@@ -520,7 +521,7 @@ ok('UI重构 Linux 壳已撤 DESK_TOP_CSS 注入（常量 / 注入调用 / 兜�
 ok('UI重构 Linux 壳仍只注入心跳脚本（</body> 前），不再改写 <head>',
    linuxShell.includes('HTML.replace(b"</body>", _HEARTBEAT + b"</body>", 1)')
    && !linuxShell.includes('HTML.replace(b"</head>"'));
-ok('UI重构 浏览器版不再有「平板竖屏贴顶」特判，页面里也无壳层补丁残留', !html.includes('(orientation:portrait)') && !html.includes('DESK_TOP_CSS'));
+ok('UI重构 浏览器版不再有「平板竖屏贴顶」特判，页面里也无壳层补丁残留', !html.includes('@media (orientation:portrait){') && html.includes('@media (orientation:portrait) and (max-width:559.98px){') && !html.includes('DESK_TOP_CSS'));
 ok('v1.2.7 Linux 壳版本号与窗口尺寸',
    linuxShell.includes('VERSION = "1.0.3"') && linuxShell.includes('"768,1024"'));
 
@@ -809,8 +810,9 @@ console.log('\n===== 十一、v1.3.7 总览开屏页 + dock 四项等宽 =====')
 ok('v1.3.7 dock 恰好四项、顺序为 总览 / 账单 / 资产 / 设置（v1.1.3 第 4 项由「记账」改为「设置」）', (() => {
   const ids = ['tabOv', 'tabBill', 'tabAsset', 'tabSet'];
   const order = ['id="tabOv"', 'id="tabBill"', 'id="tabAsset"', 'id="tabSet"'].map(m => html.indexOf(m));
-  const dock = html.slice(html.indexOf('class="bottombar"'), html.indexOf('</nav>', html.indexOf('class="bottombar"')));
-  return html.indexOf('class="bottombar"') > 0 && order.every(p => p > 0) && !dock.includes('id="btnAdd"')
+  const start = html.indexOf('class="bottombar ink-dock"');
+  const dock = html.slice(start, html.indexOf('</nav>', start));
+  return start > 0 && order.every(p => p > 0) && !dock.includes('id="btnAdd"')
       && order.join(',') === order.slice().sort((a, b) => a - b).join(',');
 })());
 ok('UI重构 dock 四项等分（flex:1 1 0 + gap 4px），旧固定宽零残留', html.includes('flex:1 1 0px;min-width:0;height:var(--dock-h);') && /\.bottombar\{[^}]*gap:4px/.test(html) && !html.includes('.tab{width:92px}') && !html.includes('width:66px'))
@@ -970,6 +972,7 @@ ok('v1.4.0 dock「总览」回到单层页（不再复位任何子页状态）',
 ok('S 新增账户/账本筛选状态位 filter', html.includes("const S = {date:LAST_DATE, month:LAST_DATE.slice(0,7), tab:'overview', filter:{account:'', ledger:''}};"));
 ok('v1.5 三块本年网格各为独立圆角块（面 --surface + 1px 发丝边 + 块间 10px）', html.includes('.ov-heat{background:var(--surface)!important;border:1px solid var(--edge)!important;border-radius:var(--r-md)!important}') && !html.includes('.ov-heat+.ov-heat'))
 ok('UI重构 格子 6 列 × 2 行：末列去右边，行间用上边线分隔', html.includes('.ov-heat-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}') && html.includes('.ov-cell:nth-child(6n){border-right:0}') && !html.includes('repeat(5,minmax(0,1fr))'))
+ok('v1.1.4 宽屏（≥900px）12 个月排一行：12 列覆写 + 6n 恢复边线 + 12n 去末列右边', /@media \(min-width:900px\)\{\s*\.ov-heat-grid\{grid-template-columns:repeat\(12,minmax\(0,1fr\)\)\}\s*\.ov-cell:nth-child\(6n\)\{border-right:1px solid var\(--edge\)\}\s*\.ov-cell:nth-child\(12n\)\{border-right:0\}/.test(html))
 ok('v1.4.0「本年」格已取消（合计上提到第一行），格子里不再有 ov-year',
    !html.includes('ov-year') && !html.includes('<span class="ov-mo">本年</span>'));
 ok('v1.4.0 第一行是「年份 | 本年X 合计」：竖线保留，合计右跟',
@@ -1011,7 +1014,7 @@ ok('v1.5 控件级圆角：键族 10px 药丸 / 徽标 8px 30 方 / 提示条 10
 ok('UI重构 dock 按钮圆角 11px（--r-dock-btn，比面板 15px 收一档）', /\.bottombar>button\{[^}]*border-radius:var\(--r-dock-btn\)/.test(html) && html.includes('--r-dock-btn:11px;'))
 ok('UI重构 月份格 / 资产行仍直角（属表格 / 列表）；流水条改为 12px 独立卡片', !/\.ov-cell\{[^}]*border-radius/.test(html) && !/\.asset-row\{[^}]*border-radius/.test(html) && /\.flow-row\{[^}]*border-radius:12px/.test(html))
 ok('UI重构 宽屏断点不再换算半径令牌（统一 px 令牌）', !html.includes('--r:.4em') && !html.includes('--r-s:.2em'))
-ok('v1.5 圆角层没有改动任何几何量（--dock-h 令牌与 body 顶距原样）', html.includes('--dock-h:52px') && html.includes('padding:calc(10px + var(--sat,0px)) 0 0;position:relative}'))
+ok('v1.5 圆角层没有改动任何几何量（--dock-h 令牌与顶栏安全区口径原样）', html.includes('--dock-h:52px') && html.includes('.topbar{padding:calc(10px + var(--sat,0px)) 0 8px!important'))
 
 // ---- v1.4.3：顶栏六格（前五格等宽）+ 总览金额带正负号 ----
 console.log('\n===== 十五、v1.4.3 总览金额带号 / 顶栏（v1.4.5 起五格） =====');
@@ -1026,7 +1029,7 @@ ok('v1.5 顶栏回到页面（v5）：header.topbar + 品牌 + 四个页签药�
    && !html.includes('.bx.stub{') && !html.includes('.bx.add{') && !html.includes('@media (max-width:340px){.topbar .ico{display:none}}'));
 ok('v1.1.3 dock 第 4 项是「设置」页签（图标 + 文字竖排），记账浮层按钮已随顶栏一起下线',
    html.includes('id="tabSet"') && !html.includes('class="plus"')
-   && /<button class="tab" id="tabSet"[^>]*>[\s\S]*?<span>设置<\/span><\/button>/.test(html));
+   && /<button class="tab ink-dock-item" id="tabSet"[^>]*>[\s\S]*?<span class="dock-txt">设置<\/span><\/button>/.test(html));
 ok('v1.1.3 新增账户入口改到设置页「添加账户」卡（资产 / 信贷两键，带类型预选）',
    html.includes('data-set="acct-asset"') && html.includes('data-set="acct-credit"')
    && html.includes("else if(k === 'acct-asset') openAccount(null, 'asset');")
@@ -1056,12 +1059,12 @@ ok('UI重构 设计令牌齐全：面 / 次级面 / 发丝线 / 次级字 / 主�
 ok('UI重构 暗色主题只覆盖令牌：面色 / 次级面 / 线 / 次级字 / 主色 / 警示色随主题切换',
    ['--surface:#252527', '--surface-2:#2c2c30', '--edge:#323236', '--muted:#8f8f96', '--accent:#fafafa',
     '--warn:#ff6b6b', '--paper:#000000', 'color-scheme:dark'].every(k => dark.includes(k)));
-ok('UI重构 正文字体改为无衬线系统栈（原衬线 CJK 字体下线），数字一律等宽',
-   css.includes('font-family:-apple-system,BlinkMacSystemFont,"PingFang SC"') && !css.includes('Noto Serif')
+ok('v1.1.2 正文改为系统字体方案栈（与局域网传输中枢「系统字体」一致，原衬线 CJK 字体下线），数字一律等宽',
+   css.includes('font-family:system-ui,-apple-system,\"Noto Sans CJK SC\",\"Source Han Sans SC\",\"PingFang SC\",\"Microsoft YaHei\",sans-serif') && !css.includes('Noto Serif')
    && /font-variant-numeric:tabular-nums/.test(css));
 ok('UI重构 旧像素残留零：--bd / --line / --r-s / #999 高亮 / 短指示条 / 贴顶特判 全部不在',
    !css.includes('--bd:') && !css.includes('var(--line)') && !css.includes('--r-s:') && !css.includes('background:#999')
-   && !css.includes('.tab.active::after') && !css.includes('(orientation:portrait)') && !css.includes('top:-6px'));
+   && !css.includes('.tab.active::after') && !css.includes('@media (orientation:portrait){') && !css.includes('top:-6px'));
 ok('v1.5 四个页签仍带 24 视图线性图标（stroke=currentColor），手机端隐藏、宽屏侧栏显示',
    (html.match(/<svg[^>]*viewBox="0 0 24 24"/g) || []).length >= 4
    && css.includes('.ico svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;')
@@ -1087,7 +1090,7 @@ ok('v1.0.13 本月三卡按符号着色：支出负值绿 / 收入正值红 / �
 ok('v1.0.13 日期条三要素右对齐：flex-end + margin-left:auto + gap 14px，datebar 左右 padding 归零',
    css.includes('margin-left:auto!important;margin-right:0!important')
    && css.includes('justify-content:flex-end!important;gap:14px!important')
-   && css.includes('margin:0 10px!important;padding:0 0 8px!important;'));
+   && css.includes('margin:0!important;padding:0 0 8px!important;'));
 ok('UI重构 编辑模式「删除」键加 .danger（警示淡底），新增模式撤回',
    html.includes("$('btnAgain').classList.add('danger');") && html.includes("$('btnAgain').classList.remove('danger');")
    && css.includes('.opcol>.act.danger{background:var(--warn-soft);color:var(--warn)}'));
@@ -1156,8 +1159,8 @@ ok('v1.0.15 三要素正负色落令牌：日期条与日历卡片各两条，�
    && html.includes('#monthKpi span.neg{color:var(--neg)!important}')
    && !html.includes('.datebar .kpi span.out{') && !html.includes('.datebar .kpi span.in{'));
 ok('月份/日期箭头已取消；日期切换仍可点胶囊唤起 datePicker', !html.includes('id="prevMon"') && !html.includes('id="nextDay"') && !html.includes('class="mini"') && html.includes("$('dateLabel').addEventListener('click',"));
-ok('v1.5 内容列 --pad-w 940 / 卡片内距 10px；顶栏五格 stub 定宽仍不在',
-   html.includes('padding:0 10px 0;')
+ok('v1.5 内容列 --pad-w 940 / 手机端左右 12px（--ink-page-x）；顶栏五格 stub 定宽仍不在',
+   html.includes('padding:0 var(--ink-page-x,12px) 0;')
    && !html.includes('.topbar>.bx.stub')
    && html.includes('--pad-w:clamp(560px,calc(100vw - 200px),940px)'));
 ok('v1.1.2 弹层完整显示：紧凑模式阈值 800px 覆盖 720~780px 高 WebView',

@@ -24,7 +24,7 @@ GUARD = pathlib.Path(os.environ['AMHUB_LEAK_GUARD']) if os.environ.get('AMHUB_LE
 
 TYPES = ['expense', 'income', 'transfer', 'repay', 'reimburse']
 EMPTY = {
-    'version': '1.0.17',
+    'version': '1.1.6',
     'accounts': [],
     'categories': {k: [] for k in TYPES},
     'tags': {k: [] for k in TYPES},
@@ -54,7 +54,7 @@ assert not re.search(r'[0-9A-Za-z._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', final), 
 # 内置账单与资产已清除
 assert '"accounts":[]' in final and '"tx":[]' in final, '空骨架未生效'
 assert '便利店' not in final and 't13tibezl' not in final, '内置业务数据残留'
-assert 'data-version="1.0.17"' in final and '<title>资产管理中枢 v1.0.17</title>' in final
+assert 'data-version="1.1.6"' in final and '<title>资产管理中枢 v1.1.6</title>' in final
 # =====================================================================
 # 静态契约：分两类 ——
 #   ① 行为 / 数据契约（JS 函数、键名、事件绑定、原生桥、select 命中层等）逐条沿用；
@@ -124,26 +124,33 @@ for _tok in ('--surface:#ffffff', '--surface-2:#f4f4f5', '--edge:#e6e6e8', '--mu
 for _tok in ('--surface:#252527', '--surface-2:#2c2c30', '--surface-3:#36363a', '--edge:#323236', '--edge-strong:#3a3a40',
              '--muted:#8f8f96', '--accent:#fafafa', '--warn:#ff6b6b', 'color-scheme:dark'):
     assert _tok in DARK, '暗色主题缺令牌覆盖: ' + _tok
-assert 'font-family:-apple-system,BlinkMacSystemFont,"PingFang SC"' in CSS and 'Noto Serif' not in CSS, \
-    '正文字体应为无衬线系统栈'
-for _dead in ('--bd:', 'var(--line)', '--r-s:', 'background:#999', '.tab.active::after', '(orientation:portrait)',
+assert ('font-family:system-ui,-apple-system,"Noto Sans CJK SC","Source Han Sans SC","PingFang SC","Microsoft YaHei",sans-serif;' in CSS
+        and 'Noto Serif' not in CSS), '正文字体应为系统字体方案栈（与局域网传输中枢「系统字体」一致）' 
+for _dead in ('--bd:', 'var(--line)', '--r-s:', 'background:#999', '.tab.active::after',
               'top:-6px', '.bx.brand{', 'btnBrand', 'class="bx brand"', 'letter-spacing:2px'):
     assert _dead not in CSS and _dead not in final.split('<style>')[0], '旧像素值残留: ' + _dead
-assert (final.count('<svg viewBox="0 0 24 24">') + final.count('<svg class="ic-') ) == 4, \
-    'dock 4 枚线性图标缺失（顶栏已下线，页内不再有第二组图标）'
-assert '.ico svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;' in CSS, '图标应为 stroke=currentColor'
+assert final.count('class="dock-ico"') == 4 and 'class="ink-dock-pill"' in final, \
+    'dock 4 枚线性图标 / 滑块缺失'
+assert '.topbar .bottombar.ink-dock>button .dock-ico svg{' in CSS and 'stroke-width:1.8' in CSS, \
+    'dock 图标应为 22px 线性 stroke=currentColor（Inkline 1.8）'
 
 
-# ---- 墨账主题层：内嵌字体 / 记账语义 / 金额读法 ----
+# ---- 墨账主题层：系统字体方案 / 记账语义 / 金额读法 ----
 assert '/* === 墨账 Ink Ledger 主题层 === */' in final, '墨账主题层缺失'
-assert final.count('@font-face{') == 2, '应内嵌两份字体（拉丁 / 中文各一）'
-assert 'font-family:"Maple Mono"' in final and 'font-family:"WenYuan Round"' in final, '内嵌字体族名缺失'
-assert 'unicode-range:U+0020-00FF;' in final, '拉丁字体应限定 ASCII + Latin-1 码位'
-assert 'unicode-range:U+2000-206F,U+20A0-20BF,U+2100-214F,U+2190-21FF,U+2E80-2EFF,U+3000-303F' in final, \
-    '中文字体应限定 CJK 与全角标点码位'
+assert final.count('@font-face') == 0, '系统字体方案：不应再有内嵌 @font-face（零下载）'
+for _gone in ('font-family:"Outfit"', 'font-family:"Nunito"', 'font-family:"Maple Mono"', 'font-family:"WenYuan Round"'):
+    assert _gone not in final, '旧内嵌字族残留: ' + _gone
+assert '--ink-font-system:system-ui,-apple-system,"Noto Sans CJK SC","Source Han Sans SC","PingFang SC","Microsoft YaHei",sans-serif;' in final, '系统字体栈须逐字对齐局域网传输中枢「系统字体」'
+assert '--ink-font-system-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans Mono",monospace;' in final, '系统等宽字体栈须逐字对齐局域网传输中枢'
+assert '--ink-font-interface:var(--ink-font-system);' in final \
+    and '--ink-font-display:var(--ink-font-system);' in final \
+    and '--ink-font-metric:var(--ink-font-system);' in final \
+    and '--ink-font-mono:var(--ink-font-system-mono);' in final, '五个字阶角色应全部映射到系统字体栈'
 for _m in ('--spent:', '--earned:'):
     assert _m in CSS, '记账语义色缺失: ' + _m
-assert '--font-round:"Maple Mono","WenYuan Round"' in final, '字体栈须以内嵌两份字体打头'
+assert 'body{font-family:var(--ink-font-interface)!important' in final, '正文应走系统界面字体'
+assert 'font-family:var(--ink-font-metric)' in final, '数值应走系统指标字体'
+assert '--font-round' not in final, '旧 --font-round 令牌残留' 
 assert "const money = v => r2(v).toFixed(2);" in final, '金额格式须为两位小数、不加千分位'
 assert """(kind ? ' data-ov-kind="' + kind + '"' : '')""" in final, \
     '总览本月三卡应带 data-ov-kind 语义标记'
@@ -160,20 +167,22 @@ assert '#monthKpi span.pos{color:var(--pos)!important}' in final and \
     '日期切换卡片三要素正负色被 #monthKpi 的 muted 压住（须同特异性 !important）'
 
 # ---- UI 重构：外框 / 面板 / dock 几何 ----
-assert 'padding:0 10px 0;' in final, '手机端左右留白应显式 10px（底部让位随 dock 上移撤销）'
-assert 'padding:calc(10px + var(--sat,0px)) 0 0;position:relative}' in final and '.app{width:100%;max-width:var(--col-w);' in final, \
-    '.app 顶部留白 10px + 状态栏 --sat、无左右 / 底内距、内容列上限 --col-w'
+assert 'padding:0 var(--ink-page-x,12px) 0;' in final, '手机端左右留白走 --ink-page-x=12px（卡片左右吃满内容列，对齐其他项目）'
+assert '.app{width:100%;max-width:var(--col-w);display:flex;flex-direction:column;padding:0;position:relative}' in final \
+    and '.topbar{padding:calc(10px + var(--sat,0px)) 0 8px!important' in final, \
+    '.app 不再单独吃 --sat，状态栏安全区统一由 .topbar 顶内距承担（与回测中枢一致）'
 assert 'padding-bottom:0!important' in final, 'dock 上移后 body 底内距应显式归零'
 assert 'min-height:100vh;min-height:100dvh;' in final, '页面随文档自然滚动（整页滚动账页模型）'
 assert '.cal,.datebar,.asset-summary{flex:0 0 auto}' in final, '上方固定区未声明不伸缩'
-assert '.flow{padding:0 10px;flex:0 0 auto;overflow:visible}' in final, \
+assert '.flow{padding:0;flex:0 0 auto;overflow:visible}' in final, \
     '流水区随页面自然滚动'
 assert '.bottombar{position:static;' in final and '.bottombar>button{flex:0 0 auto;width:auto;height:28px;' in final, \
     '页签应并入顶栏（static 药丸行 + 28px 按钮）'
-assert '.bottombar>button .ico{display:none}' in final, \
-    '手机端顶栏页签应只留文字（图标在宽屏侧栏才显示）'
+assert '.bottombar .dock-ico{display:none}' in final and \
+       '.topbar .bottombar.ink-dock>button .dock-txt{display:none}' in final, \
+    '顶栏药丸行只显示文字；竖屏 dock 只显示图标'
 assert '.tab.active{background:var(--accent-soft);color:var(--accent);font-weight:700}' in final, 'dock 选中态未归一为淡底胶囊'
-assert '<button class="tab" id="tabSet"' in final and 'class="plus"' not in final, \
+assert 'id="tabSet"' in final and 'class="plus"' not in final, \
     'dock 第 4 项应为「设置」页签（原「记账」主操作键下线）'
 assert 'box-shadow:0 -3px 10px rgba(0,0,0,.06)' not in final and '.bottombar::before' not in final, \
     'dock 灰晕投影 / 顶边缓冲带应已移除'
@@ -356,8 +365,8 @@ print('  [PASS] v1.3.6 契约（标签|金额中线对齐 / 全流水条 --fs-c 
 
 # ---- v1.3.7：总览开屏页 + dock 四项等宽（构建期契约，用户 2026-11-12 要求） ----
 assert "tab:'overview'" in final, '开屏页不是总览（S.tab 默认值未改）'
-assert '<button class="tab active" id="tabOv">' in final, 'dock 缺「总览」页签'
-assert '<button class="tab" id="tabSet"' in final, 'dock 缺「设置」页签'
+assert 'class="tab active ink-dock-item" id="tabOv"' in final, 'dock 缺「总览」页签'
+assert 'class="tab ink-dock-item" id="tabSet"' in final, 'dock 缺「设置」页签'
 # 顺序必须逐字是 总览 / 账单 / 资产 / 设置
 _pos = [final.index('id="tabOv"'), final.index('id="tabBill"'),
         final.index('id="tabAsset"'), final.index('id="tabSet"')]
@@ -447,7 +456,7 @@ print('  [PASS] v1.4.0 契约（三块三行 · 6 列 × 2 行 / 年份|本年X 
 
 
 # ---- UI 重构：弹层 / 记账键盘 / 设置页 / 资产页 / 宽屏断点 ----
-assert 'padding:0 16px calc(16px + env(safe-area-inset-bottom,0px))' in final, '弹层底部应带安全区'
+assert 'padding:0 16px calc(16px + var(--sab,env(safe-area-inset-bottom,0px)));z-index:41;' in final, '弹层底部应带安全区（--sab 优先，env 兜底）'
 assert 'background:var(--surface);border:1px solid var(--edge);border-bottom:0;border-radius:20px 20px 0 0;' in final, \
     '弹层应为面色 + 发丝边 + 顶部 20px 圆角'
 assert 'border-bottom-color:var(--paper)' not in final, '弹层底边仍被纸色遮掉'
@@ -525,9 +534,10 @@ assert '@media (min-width:560px){' in final, '宽屏断点缺失'
 assert '--fs:clamp(14px,1.5vw,17px)' in WIDE and '--fs:clamp(12px,3.2vw,14px)' in CSS, '字号断点不对'
 assert '--pad-w:clamp(560px,calc(100vw - 200px),940px)' in WIDE, 'v1.1.2 内容列上限 940px'
 assert '--rail-w' not in final, 'v5 顶栏后左侧竖排栏变量应彻底下线（无栏宽、无让位）'
-assert '.app{max-width:var(--pad-w);padding:var(--sat,env(safe-area-inset-top,0px)) 0 0}' in WIDE, '内容列未放宽（应保留状态栏安全区 --sat）'
-assert 'body{padding:14px 18px 0!important}' in final, \
-    '宽屏留白 14/18 左右等距且底部归零（不再为左侧竖排栏让位）'
+assert '.app{max-width:var(--pad-w);padding:0}' in WIDE and '.topbar{padding:calc(10px + var(--sat,0px)) 0 8px!important' in CSS, \
+    '宽屏内容列应放宽；状态栏安全区仍由 .topbar 顶内距承担'
+assert 'body{padding:14px 18px 0!important;--ink-card-gap:10px}' in final, \
+    '宽屏留白 14/18 左右等距且底部归零（不再为左侧竖排栏让位）；卡片间距同步升 10px'
 assert 'top:50%;bottom:auto;max-width:min(600px,92vw);max-height:88vh;' in WIDE, '宽屏弹层未居中'
 assert '.sheet.on{visibility:visible;transform:translate(-50%,-50%);opacity:1}' in WIDE, '宽屏弹层 on 态未归到居中位置'
 assert 'transform:translate(-50%,-50%) translateY(16px);opacity:0;' in WIDE, '宽屏弹层进场位移缺失'
@@ -657,15 +667,29 @@ assert '.flow-row + .flow-row::before{content:none}' in final, '流水条之间�
 _db_css = [m for m in re.findall(r'\.datebar\{[^}]*\}', final)]
 assert _db_css and all('border-top' not in b and 'border-bottom' not in b for b in _db_css), \
     '日期条上下分割线都应移除（v1.5.2 起流水条上方那条线也不要）'
+# ---- v1.1.2（资产/字体）：系统字体方案 + 卡片左右宽度端口（对齐其他项目 / inkline-design） ----
+assert '--ink-page-x:12px;--ink-card-pad-x:12px;--ink-card-gap:8px;--ink-card-radius:var(--r-md);' in final, '卡片几何令牌缺失（--ink-page-x / --ink-card-pad-x / --ink-card-gap）'
+assert '.asset-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ink-card-gap,8px);padding:10px 0 0}' in final, '总览 / 资产三卡未走卡片间距 8 且未贴内容栅格'
+assert '.asset-summary .card{background:var(--surface);border:1px solid var(--edge);border-radius:var(--ink-card-radius,var(--r-md));min-width:0;padding:11px var(--ink-card-pad-x,12px) 12px;text-align:center;line-height:1.3}' in final, '卡片内距未改为 11/12/12/12（Inkline 卡片规格）'
+assert 'border-radius:var(--ink-card-radius,var(--r-md))!important;padding:11px var(--ink-card-pad-x,12px) 12px!important;' in final, '主题层卡片内距未走 12px'
+assert 'body.tab-overview .flow{padding:8px 0 8px}' in final and 'body.tab-overview .flow{padding:12px 0}' in final, '总览页水平让位应归零（左右只留 body --ink-page-x）'
+assert 'body.tab-overview .flow{padding:8px 10px 8px}' not in final, '旧 10px 二次内缩残留'
+assert '.asset-summary .card{padding:11px 12px 12px!important}' in final, '竖屏压缩档卡片左右仍应保持 12px'
+assert 'body{padding:14px 18px 0!important;--ink-card-gap:10px}' in final, '宽屏卡片间距应升 10px（Inkline ≥840 → 10）'
+assert '.asset-summary .card{text-align:left!important;padding:14px 12px 13px!important}' in final, '宽屏卡片左右内距应为 12px'
+assert '.setpage{display:none;flex:0 0 auto;overflow:visible;padding:0 0 10px}' in final, '设置页水平让位应归零（对齐卡片栅格）'
+assert '.cal{\n  background:var(--surface)!important;border:1px solid var(--edge)!important;\n  border-radius:var(--r-md)!important;margin:0 0 10px!important;padding:12px 12px 8px!important;\n}' in final, '日历卡左右应贴栅格（margin 0）'
+print('  [PASS] v1.1.2 卡片宽度契约（--ink-page-x 12 / 卡内距 11·12·12·12 / 卡距 8→10 / 全页统一 12 收口）')
+
 print('  [PASS] v1.1.3 契约（15/12/11 圆角 / dock 对齐 / 抬头重排 / 三键右置只高亮 / 设置整页 / 日期分页与连续滑动 / 无页码圆点）')
 
 # ---- v1.1.4：五处收口契约（边距统一 / 日期条抬高 / 蓝色高亮+红点 / 总览金额贴标题 / 按压反馈） ----
-assert 'padding:0 10px 0;' in final, 'v1.1.4 手机端左右边距未收为 10px（底部让位已随 dock 上移撤销）'
-assert '.cal{padding:12px 12px 6px}' in final and '.datebar{padding:4px 0 0;position:relative;background:transparent;margin:0 10px 8px}' in final, 'v13.1：日历整块成卡（内距 12/12/6）+ 日期条改 10px 边距对齐'
+assert 'padding:0 var(--ink-page-x,12px) 0;' in final, 'v1.1.4 手机端左右边距未收为 12px（底部让位已随 dock 上移撤销）'
+assert '.cal{padding:12px 12px 6px}' in final and '.datebar{padding:4px 0 0;position:relative;background:transparent;margin:0 0 8px}' in final, 'v13.1：日历整块成卡（内距 12/12/6）+ 日期条贴内容栅格（左右 0，由 body --ink-page-x 统一收口）'
 assert '.datebar .month-label,.datebar .date-label,.datebar .kpi span{height:28px}' in final, '日期条四格 28px（与全局按键同高）'
-for _p in ('.flow{padding:0 10px;', 'body.tab-asset .flow{padding:10px}', 'body.tab-overview .flow{padding:12px 10px}',
-           'padding:0 10px 10px}'):
-    assert _p in final, 'v1.1.4 三页卡片内距未统一为 10px: ' + _p
+for _p in ('.flow{padding:0;', 'body.tab-asset .flow{padding:10px 0}', 'body.tab-overview .flow{padding:12px 0}',
+           'padding:0 0 10px}'):
+    assert _p in final, 'v1.1.4 三页卡片水平内距未归零（统一由 body --ink-page-x 收口）: ' + _p
 assert '.day.lack.has::after,.day.lack.sel.has::after{background:var(--warn)}' in final, 'v1.1.4 缺账户日期红点缺失'
 assert 'const withLack = new Set(' in final and "if(withLack.has(d)) cls.push('lack');" in final, 'v1.1.4 renderDays 未挂 lack 类'
 assert '（有未填写完整账户的流水）' in final, 'v1.1.4 红点日期 title 提示缺失'
@@ -684,6 +708,90 @@ assert "const r1 = '<span class=\"r\" title=\"该笔金额\"><span class=\"' + a
 assert 'const l2 = [tagPill].concat(note' in final, 'v1.1.6 第二行时间未移除/标签位未占首块'
 assert final.count('font-size:10px}')<=1, 'v1.1.6 仍有写死 10px 字号残留'
 print('  [PASS] v1.1.8 契约（时间移除 / 标签高亮限四字 / 无标签横线占位 / 分类金额标签账户11.5px / 优惠备注10.5px）')
+
+# ---- v1.1.0：手机竖屏 Inkline dock / 手势条安全区 / 屏幕方向卡片（构建期契约） ----
+assert '@media (orientation:portrait) and (max-width:559.98px)' in CSS, '竖屏手机 dock 媒体查询缺失'
+assert '--ink-dock-h:48px;--ink-dock-inset:3px;--ink-dock-pill-h:34px;--ink-dock-cell-max:72px;--ink-dock-icon:22px;' in CSS, \
+    'Inkline dock 几何令牌缺失（48/3/34/72/22）'
+assert '--ink-dock-cell-w:min(var(--ink-dock-cell-max),calc((100vw - 24px) / 4));' in CSS, 'dock 四格宽度公式缺失'
+assert '.topbar .bottombar.ink-dock[data-sel="overview"]{--dock-idx:0}' in CSS and \
+       '.topbar .bottombar.ink-dock[data-sel="settings"]{--dock-idx:3}' in CSS, 'dock 滑块索引未随四页签切换'
+assert 'bottom:calc(8px + var(--sab, env(safe-area-inset-bottom, 0px)));' in CSS, 'dock 未抬到手势条上方（8px + --sab）'
+assert '.app{padding-bottom:calc(68px + var(--sab, env(safe-area-inset-bottom, 0px)))}' in CSS, \
+    '内容底部未为 dock + 手势条留出 68px 让位'
+assert 'padding:0 16px calc(16px + var(--sab,env(safe-area-inset-bottom,0px)));z-index:41;' in CSS, \
+    '底部弹层未按 --sab 避让手势条'
+assert "const ORIENTATION_KEY = 'amhub_v100_orientation';" in final and 'function applyOrientation(mode, persist)' in final, \
+    '屏幕方向持久化键 / 应用函数缺失'
+assert "['system','跟随系统'],['portrait','竖屏模式'],['landscape','横屏模式']" in final and \
+       "data-set=\"ori-' + pair[0] + '\">" in final, '设置页「屏幕方向」三键缺失（system/portrait/landscape）'
+assert 'window.AmhubAndroid.setOrientation(mode)' in final, '页面未调用原生屏幕方向桥'
+assert "applyOrientation(readOrientation(), false);" in final, '启动未恢复上次屏幕方向'
+_bridge_java = (HERE / 'android' / 'app' / 'src' / 'com' / 'amhub' / 'app' / 'AmhubBridge.java').read_text(encoding='utf-8')
+_main_java = (HERE / 'android' / 'app' / 'src' / 'com' / 'amhub' / 'app' / 'MainActivity.java').read_text(encoding='utf-8')
+assert 'public String getSafeArea()' in _bridge_java and 'public void setOrientation(final String mode)' in _bridge_java, \
+    'Android 桥缺 getSafeArea / setOrientation'
+assert 'void applyOrientation(String mode)' in _main_java and 'SCREEN_ORIENTATION_SENSOR_LANDSCAPE' in _main_java, \
+    'MainActivity 缺屏幕方向锁定实现'
+assert ".getSafeArea()" in final and "setProperty('--sat'" in final, '首帧安全区同步脚本缺失'
+print('  [PASS] v1.1.0 契约（竖屏 Inkline dock / 滑块索引 / 手势条安全区 / 屏幕方向卡片与原生桥）')
+
+# ---- v1.1.3：平板横屏布局（左侧 Rail + 账单 / 资产 / 设置两列均分） ----
+assert '@media (orientation:landscape) and (min-width:768px) and (min-height:600px) and (max-width:1366px) and (max-height:1024px)' in CSS, \
+    'v1.1.3 平板横屏媒体查询缺失（横屏 768–1366 × 600–1024）'
+assert '--ink-rail-w:84px;--ink-rail-item-w:68px;--ink-rail-item-h:64px;--ink-rail-icon:24px;--ink-rail-radius:14px;' in CSS, \
+    'v1.1.3 Inkline Rail 令牌缺失（84 / 68×64 / 图标 24 / 圆角 14）'
+assert '--ink-rail-selected-bg:rgba(63,73,173,.11);--ink-rail-selected-ink:#3F49AD;' in CSS and \
+       '--ink-rail-selected-bg:rgba(140,150,242,.12);--ink-rail-selected-ink:#8C96F2;' in CSS, \
+    'v1.1.3 Rail 选中态令牌缺失（亮 / 暗）'
+assert 'position:fixed;left:8px;top:calc(12px + var(--sat,0px));right:auto;bottom:auto;' in CSS and \
+       'flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px!important;' in CSS, \
+    'v1.1.3 顶栏四键未改为左侧纵向 Rail（靠上往下排）'
+assert '.topbar .bottombar.ink-dock>button .dock-ico{\n    display:block;width:var(--ink-rail-icon);height:var(--ink-rail-icon);pointer-events:none;' in CSS and \
+       '.topbar .bottombar.ink-dock>button .dock-txt{display:block;font-size:12px;line-height:1.2;white-space:nowrap}' in CSS, \
+    'v1.1.3 Rail 项内容未改为图标 24 竖排 + 12px 标签'
+assert 'body.tab-bill .panel{display:block}' in CSS and \
+       'body.tab-bill .flow-list{\n    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px!important;align-items:start;padding:0 0 10px!important;\n  }' in CSS, \
+    'v1.1.5 账单页未改为日期区在上、流水条在下两列一排'
+assert 'body.tab-asset .flow .asset-list{\n    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start;' in CSS, \
+    'v1.1.3 资产页下方资产账户 / 信贷账户未两列均分（顶部三张汇总卡保持不动）'
+assert 'body.tab-set .setpage-body{display:flex;flex-direction:row;gap:10px;align-items:flex-start}' in CSS and \
+       'body.tab-set .setpage-body .set-col{display:flex;flex-direction:column;gap:10px;flex:1 1 0;min-width:0}' in CSS, \
+    'v1.1.5 设置页未改为左右两列独立堆叠'
+assert "document.body.classList.toggle('tab-bill', S.tab === 'bill');" in final and \
+       "document.body.classList.toggle('tab-set', isSet);" in final, \
+    'v1.1.3 renderFlow 未维护 tab-bill / tab-set 类（设置页切走时须清旧 tab-asset）'
+print('  [PASS] v1.1.3 平板横屏契约（左侧 Rail 84 / 账单两列 / 资产两卡 / 设置两列）')
+
+# ---- v1.1.4：宽屏（≥900px）三块本年网格 12 个月排成一行 12 列 ----
+assert '@media (min-width:900px){\n  .ov-heat-grid{grid-template-columns:repeat(12,minmax(0,1fr))}\n  .ov-cell:nth-child(6n){border-right:1px solid var(--edge)}\n  .ov-cell:nth-child(12n){border-right:0}\n}' in CSS, \
+    'v1.1.4 宽屏单行月份网格缺失（≥900px 12 列 / 6n 恢复边线 / 12n 去右边）'
+assert '.ov-heat-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}' in CSS and \
+       '.ov-heat-grid{grid-template-columns:repeat(4,minmax(0,1fr))}' in CSS, \
+    'v1.1.4 基础 6 列 / ≤620 手机 4 列三行档应保留'
+print('  [PASS] v1.1.4 宽屏单行月份契约（≥900px 12 列一行；<900 保持 6 列两行；手机 4 列三行）')
+
+# ---- v1.1.5：设置页删说明文字 + 独立两列；账单页日期在上 + 流水条两列一排 ----
+assert 'body.tab-set .setpage-body .set-col{display:flex;flex-direction:column;gap:10px;flex:1 1 0;min-width:0}' in CSS and \
+       '.setpage-body{display:flex;flex-direction:column;gap:10px}' in CSS, \
+    'v1.1.5 设置页单列 / 平板两列独立堆叠样式缺失'
+assert '支出与收入各有独立分类' not in final, 'v1.1.5 设置页旧说明文字应已移除'
+assert "isTabletLandscape()" in final and \
+       "col([1,3,6,8,5])" in final and "col([2,4,7,9])" in final and \
+       "col([1,2,3,4,5,6,7,8,9])" in final and \
+       "window.matchMedia(TABLET_LANDSCAPE_QUERY)" in final, \
+    'v1.1.5 设置页未按平板横屏断点输出两列 / 其余单列原序'
+assert 'body.tab-bill .cal{margin:0 0 10px!important}' in CSS and \
+       'body.tab-bill .datebar{margin:0 0 10px!important}' in CSS and \
+       'body.tab-bill .flow{padding:0!important}' in CSS, \
+    'v1.1.5 账单页日期区 / 流水区未改上下排布'
+print('  [PASS] v1.1.5 平板横屏契约（设置页独立两列 + 删说明文字 / 账单页日期在上 + 流水条两列一排）')
+
+# ---- v1.1.6：平板横屏设置页「日期行列显示」移到底下，分类 / 标签平行 ----
+assert "col([1,3,6,8,5])" in final and "col([2,4,7,9])" in final and \
+       "col([1,3,5,6,8])" not in final, \
+    'v1.1.6 设置页左列顺序应为 坚果云/屏幕方向/分类/数据/日期行列显示（日期行列显示移到底下）'
+print('  [PASS] v1.1.6 平板横屏设置页契约（日期行列显示移到底下；左第3张分类 ↔ 右第3张标签平行）')
 
 print('  [PASS] UI 重构契约（设计令牌 / 悬浮 dock / bottom sheet / 类型徽标 / 宽屏侧栏 / 顶栏五格 / 资产页隐藏合计）')
 

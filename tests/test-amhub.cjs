@@ -373,11 +373,11 @@ const SET_HELPERS = () => {
   ok('C1 账户合计下方灰线去除', C.subBorder === '0px', C);
   ok('C2 滚动条隐藏（标准属性）', C.docScroll === 'none' && C.htmlScroll === 'none', C);
   ok('C3 滚动条隐藏（webkit）', C.webkitRule === true, C.webkitRule);
-  ok('C4 v1.0.7 墨账：页签条收进顶栏（static 跟随），不再贴底悬浮',
-     C.dockPosition === 'static' && C.dockBottom === 'auto' && +C.dockZ >= 30, C);
+  ok('C4 v1.1.0 手机竖屏：四页签改为底部悬浮 Inkline dock（fixed + bottom 8px）',
+     C.dockPosition === 'fixed' && C.dockBottom === '8px' && +C.dockZ >= 30, C);
   ok('C5 dock 层级高于正文', +C.dockZ >= 30, C.dockZ);
   ok('C6 页签条自身无框（四键各自成块，条不加边）', C.dockBorderTop === '0px', C.dockBorderTop);
-  ok('C7 页签键高 28px（纯文字胶囊，图标已下线）', Math.abs(C.btnH - 28) < 1, C.btnH);
+  ok('C7 v1.1.0 竖屏 dock 项高 48px（Inkline 栏高 48，图标 22px）', Math.abs(C.btnH - 48) < 1, C.btnH);
   ok('C8 v1.0.7 body 底部让位归零（页签移顶栏后不再为胶囊预留）',
      Math.abs(parseFloat(C.bodyPad)) < 0.6, C.bodyPad);
   ok('C9 新增账户入口在设置页「添加账户」卡（资产 / 信贷两键）', C.addBtn === true, C);
@@ -777,8 +777,19 @@ const SET_HELPERS = () => {
     const b1 = btns[0];
     const four = e => [cs(e).borderTopWidth, cs(e).borderRightWidth, cs(e).borderBottomWidth, cs(e).borderLeftWidth];
     const dr = bar.getBoundingClientRect();
+    const pillEl = bar.querySelector('.ink-dock-pill');
+    const pr = pillEl ? pillEl.getBoundingClientRect() : {width:0,height:0,top:0,left:0};
+    const ico = b1.querySelector('.dock-ico');
+    const icoR = ico ? ico.getBoundingClientRect() : {width:0,height:0};
     return {
       dockTop: cs(bar).borderTopWidth,
+      dockRadius: cs(bar).borderTopLeftRadius,
+      pillW: +pr.width.toFixed(1), pillH: +pr.height.toFixed(1),
+      pillTop: +(pr.top - dr.top).toFixed(1),
+      pillBg: pillEl ? cs(pillEl).backgroundColor : '',
+      pillDisp: pillEl ? cs(pillEl).display : '',
+      icoW: +icoR.width.toFixed(1), icoH: +icoR.height.toFixed(1),
+      barGap: cs(bar).gap,
       four: btns.map(four),
       rect: btns.map(e => { const r = e.getBoundingClientRect();
         return {id:e.id, l:+r.left.toFixed(2), r:+r.right.toFixed(2), w:+r.width.toFixed(2), h:+r.height.toFixed(2)}; }),
@@ -798,17 +809,21 @@ const SET_HELPERS = () => {
     };
   });
   ok('L1 页签条无整框发丝边（0px，边只落在四键身上）', L.dockTop === '0px', L.dockTop);
-  ok('L2 v1.0.7 四键各自 1px 发丝边（999px 胶囊圆角替代旧四矩形块）',
-     L.four.length === 4 && L.four.every(f => f.every(x => x === '1px')), L.four);
-  ok('L3 四键等宽、高 28px（文案两字同宽 + 内距 12px，非 flex 拉伸）',
-     new Set(L.rect.map(r => r.w)).size === 1 && L.rect.every(r => r.h === 28), L.rect);
-  ok('L4 四键以 6px gap 分隔（条内距 0、键距 6px）',
-     L.rect.slice(1).every((r, i) => Math.abs(r.l - (L.rect[i].r + 6)) < 0.6), L.rect);
-  ok('L5 条内距 0：首键左缘 = 条左，末键右缘 = 条右',
-     Math.abs(L.rect[0].l - L.dockL) < 0.02
-     && Math.abs(L.rect[3].r - L.dockR) < 0.02, {dock:[L.dockL, L.dockR], rect:L.rect});
+  ok('L2 v1.1.0 竖屏 dock：四键无描边，选中态由 48×34 白滑块表达（999px 胶囊）',
+     L.four.length === 4 && L.four.every(f => f.every(x => x === '0px'))
+     && L.pillDisp === 'block' && Math.abs(L.pillW - 48) < 0.6 && Math.abs(L.pillH - 34) < 0.6
+     && L.pillBg === 'rgb(255, 255, 255)' && Math.abs(L.pillTop - 7) < 0.6 && L.dockRadius === '999px',
+     {four:L.four, pill:[L.pillW,L.pillH,L.pillTop,L.pillBg], r:L.dockRadius});
+  ok('L3 v1.1.0 四键等宽 72px、高 48px，图标 22×22（Inkline 版式引擎）',
+     new Set(L.rect.map(r => r.w)).size === 1 && L.rect.every(r => Math.abs(r.w - 72) < 0.6 && r.h === 48)
+     && Math.abs(L.icoW - 22) < 0.6 && Math.abs(L.icoH - 22) < 0.6, {rect:L.rect, ico:[L.icoW,L.icoH]});
+  ok('L4 四键紧邻无间隙（gap 0）', L.barGap === '0px'
+     && L.rect.slice(1).every((r, i) => Math.abs(r.l - L.rect[i].r) < 0.02), {gap:L.barGap, rect:L.rect});
+  ok('L5 条内衬 3px：首键左缘 = 条左 + 3，末键右缘 = 条右 - 3',
+     Math.abs(L.rect[0].l - (L.dockL + 3)) < 0.02
+     && Math.abs(L.rect[3].r - (L.dockR - 3)) < 0.02, {dock:[L.dockL, L.dockR], rect:L.rect});
   ok('L6 bottom sheet 底部内边距 16px + 安全区', Math.abs(L.sheetPb - 16) < 0.01, L.sheetPb);
-  ok('L7 页签条内距 0（键自带 12px 左右内距）', Math.abs(L.dockPb) < 0.01, L.dockPb);
+  ok('L7 v1.1.0 竖屏 dock 内衬 3px（Inkline inset）', Math.abs(L.dockPb - 3) < 0.01, L.dockPb);
   ok('L8 body 底部让位 0px（页签移顶栏后没有悬浮胶囊要躲）',
      Math.abs(L.bodyPb) < 0.6, L.bodyPb);
   ok('L9 v1.0.7 html 默认纸白底 + color-scheme:light（默认白天）',
@@ -819,11 +834,11 @@ const SET_HELPERS = () => {
      L.sheetB[0] === '1px' && L.sheetB[1] === '1px' && L.sheetB[2] === '0px'
      && L.sheetB[3] === '1px' && L.sheetRadiusTop === '20px',
      {b:L.sheetB, r:L.sheetRadiusTop});
-  ok('L13 页签条高 28px（顶栏一行，不再有离底呼吸位）',
-     Math.abs(L.dockH - 28) < 0.01, {gap:L.dockGap, h:L.dockH});
+  ok('L13 v1.1.0 竖屏 dock 高 48px、离底 8px（抬在手势条安全区之上）',
+     Math.abs(L.dockH - 48) < 0.01 && Math.abs(L.dockGap - 8) < 0.6, {gap:L.dockGap, h:L.dockH});
 
-  ok('L14 按键无相对定位偏移（top:0），条内距 0、条高 28px',
-     L.btnTop === '0px' && Math.abs(L.dockPb) < 0.01 && Math.abs(L.dockH - 28) < 0.01,
+  ok('L14 按键铺满 48px 栏高（内衬 3px），条内衬 3px',
+     L.btnTop === '0px' && Math.abs(L.dockPb - 3) < 0.01 && Math.abs(L.dockH - 48) < 0.01,
      {top:L.btnTop, pb:L.dockPb, h:L.dockH});
 
   console.log('\n===== M) 系统栏不透明白 + 关对比度强制（v1.1.4 起）（生命周期 + 弹层） =====');
@@ -934,25 +949,27 @@ const SET_HELPERS = () => {
   ok('P6 再点切回白天，系统栏同步回到不透明纸白',
      P4.theme === null && P4.meta === '#ffffff' && P4.key === 'day'
      && P4.bars && P4.bars[0] === '#ffffffff' && P4.bars[1] === true, P4);
-  // 360px 窄屏：设置页四卡八键（v1.1.3 顶栏下线后改为量设置页）
+  // 360px 窄屏：设置页前五卡（含 v1.1.0 屏幕方向卡）按键等宽、无横向溢出
   const P5 = await pq.evaluate(() => {
     document.getElementById('tabSet').click();
     const app = document.querySelector('.app').getBoundingClientRect();
-    const grids = [...document.querySelectorAll('#settingsBody .set-btns')].slice(0, 4);
+    const grids = [...document.querySelectorAll('#settingsBody .set-btns')].slice(0, 5);
+    const groups = grids.map(g => [...g.querySelectorAll('.bx')].map(b => +b.getBoundingClientRect().width.toFixed(1)));
     const rs = grids.flatMap(g => [...g.querySelectorAll('.bx')]).map(b => {
       const r = b.getBoundingClientRect();
       return {right:+r.right.toFixed(1), w:+r.width.toFixed(1)};
     });
     const body = document.getElementById('settingsBody');
-    const out = {appRight:+app.right.toFixed(1), count:rs.length,
+    const out = {appRight:+app.right.toFixed(1), count:rs.length, groups,
       maxRight:Math.max(...rs.map(b => b.right)),
-      twoEqual:Math.abs(rs[0].w - rs[1].w) < 0.6 && Math.abs(rs[4].w - rs[5].w) < 0.6,
+      equalInGrid:groups.every(ws => ws.length > 0 && ws.every(w => Math.abs(w - ws[0]) < 0.6)),
+      hasOri:!!document.querySelector('#settingsBody [data-set="ori-portrait"]'),
       overflow:body.scrollWidth > body.clientWidth + 1};
     document.getElementById('tabBill').click();
     return out;
   });
-  ok('P7 360px 窄屏设置页前四卡十键两列等宽、无横向溢出',
-     P5.count === 10 && P5.maxRight <= P5.appRight + 0.5 && P5.twoEqual && !P5.overflow, P5);
+  ok('P7 360px 窄屏设置页前五卡十三键卡内等宽、含屏幕方向三键、无横向溢出',
+     P5.count === 13 && P5.maxRight <= P5.appRight + 0.5 && P5.equalInGrid && P5.hasOri && !P5.overflow, P5);
   // 固定备份区闭环：备份 → 清零 → 恢复，且全程不调 SAF 导出桥
   const Q1 = await pq.evaluate(() => {
     window.__export = null;
@@ -1140,7 +1157,12 @@ const SET_HELPERS = () => {
               fs:st.fontSize};
     };
     const root = getComputedStyle(document.documentElement);
+    const dockEl = document.getElementById('inkDock');
+    const pillEl = document.querySelector('#inkDock .ink-dock-pill');
     return {
+      dockSel:dockEl ? dockEl.dataset.sel : '',
+      pillDisp:pillEl ? getComputedStyle(pillEl).display : '',
+      pillBg:pillEl ? getComputedStyle(pillEl).backgroundColor : '',
       theme:document.documentElement.getAttribute('data-theme'),
       ink:root.getPropertyValue('--ink').trim(), paper:root.getPropertyValue('--paper').trim(),
       themeBtn:themeBtn, daySel:probe('.day.sel'), tabActive:probe('.tab.active'),
@@ -1168,33 +1190,38 @@ const SET_HELPERS = () => {
   const trio = x => [x.themeBtn, x.daySel, x.tabActive];
   await wait(320);   /* 等 .bottombar 背景过渡落定，避免量到中间色 */
   const S1 = await sProbe();
-  ok('S1 v1.0.7 白天：选中日与选中页签都是主色实心白字、明暗键未按下用面色',
+  ok('S1 v1.1.0 白天：选中日主色实心白字；竖屏 dock 选中由白色滑块表达（图标不变色）；明暗键未选白底',
      S1.theme === null
      && S1.daySel.bg === 'rgb(63, 73, 173)' && S1.daySel.color === 'rgb(255, 255, 255)'
      && S1.daySel.weight === '700'
-     && S1.tabActive.bg === 'rgb(63, 73, 173)' && S1.tabActive.color === 'rgb(255, 255, 255)'
-     && S1.tabActive.weight === '700'
+     && S1.dockSel === 'bill' && S1.pillDisp === 'block' && S1.pillBg === 'rgb(255, 255, 255)'
+     && S1.tabActive.bg === 'rgba(0, 0, 0, 0)' && S1.tabActive.color === 'rgb(0, 0, 0)'
+     && S1.tabActive.color === S1.tabIdle.color
+     && S1.tabActive.weight === '700' && S1.tabIdle.weight === '600'
      && S1.themeBtn.bg === 'rgb(255, 255, 255)' && S1.today.color === 'rgb(63, 73, 173)', S1);
   await pq.evaluate(() => window.__toggleTheme());
   await wait(320);
   const S2 = await sProbe();
-  ok('S2 v1.0.7 夜晚：选中日、选中页签与明暗键都是暗主色实心 + 白字',
+  ok('S2 v1.1.0 夜晚：选中日与明暗键暗主色实心白字；dock 选中滑块转黑、图标保持白',
      S2.theme === 'dark'
      && S2.daySel.bg === 'rgb(91, 104, 214)' && S2.daySel.color === 'rgb(255, 255, 255)'
      && S2.daySel.weight === '700'
-     && S2.tabActive.bg === 'rgb(91, 104, 214)' && S2.tabActive.color === 'rgb(255, 255, 255)'
-     && S2.tabActive.weight === '700'
+     && S2.dockSel === 'bill' && S2.pillDisp === 'block' && S2.pillBg === 'rgb(0, 0, 0)'
+     && S2.tabActive.bg === 'rgba(0, 0, 0, 0)' && S2.tabActive.color === 'rgb(255, 255, 255)'
+     && S2.tabActive.color === S2.tabIdle.color
+     && S2.tabActive.weight === '700' && S2.tabIdle.weight === '600'
      && S2.themeBtn.bg === 'rgb(91, 104, 214)' && S2.themeBtn.color === 'rgb(255, 255, 255)'
      && S2.today.color === 'rgb(91, 104, 214)', S2);
   ok('S3 主题令牌归一：白天 #1a2231/#ffffff，夜晚 #ededed/#000000',
      S1.ink === '#1a2231' && S1.paper === '#ffffff'
      && S2.ink === '#ededed' && S2.paper === '#000000',
      {light:[S1.ink, S1.paper], dark:[S2.ink, S2.paper]});
-  ok('S4 日历选中日加粗；页签选中态靠主色实心 + 白字 + 加粗区分（未选为面色常规字）',
+  ok('S4 日历选中日加粗；dock 图标恒定色 + 图标不变形，选中只由滑块位移表达（无 !important 实心底）',
      S2.daySel.weight === '700' && S2.tabActive.weight === '700' && S2.tabIdle.weight === '600'
      && S2.tabActive.fs === S2.tabIdle.fs
-     && S2.tabActive.color === S2.themeBtn.color && S2.tabActive.color !== S2.tabIdle.color
-     && S2.tabActive.shadow === 'none' && S2.tabActive.bg !== S2.tabIdle.bg
+     && S2.tabActive.color === S2.tabIdle.color && S1.tabActive.color === S1.tabIdle.color
+     && S2.tabActive.shadow === 'none' && S2.tabActive.bg === S2.tabIdle.bg
+     && S1.dockSel === 'bill' && S2.dockSel === 'bill'
      && S1.themeBtn.weight === '600' && S2.themeBtn.weight === '700',
      {day:S2.daySel.weight, tab:S2.tabActive.weight, idle:S2.tabIdle.weight,
       fs:[S2.tabActive.fs,S2.tabIdle.fs], color:[S2.tabActive.color,S2.tabIdle.color],
@@ -1283,56 +1310,66 @@ const SET_HELPERS = () => {
   ok('S9 v1.1.7 紧凑选项弹层零回退（仍弹出、仍为面色 --surface）',
      S9.on && S9.rows > 0 && S9.sheetBg === 'rgb(28, 28, 28)', S9);
   ok('S10 纯色主题全程无运行时错误', qErrors.length === sErrBase, qErrors.slice(sErrBase));
-  /* ===== T) v1.1.9 dock 底部黑边不再重叠（真实 DOM + 几何量测） ===== */
+  /* ===== T) v1.1.0 竖屏 Inkline dock：滑块表达选中 / 昼夜配色 / 几何 ===== */
   const tErrBase = qErrors.length;
   const tProbe = () => pq.evaluate(() => {
     const bar = document.querySelector('.bottombar');
     const act = document.querySelector('.tab.active');
     const idle = document.querySelector('.tab:not(.active)');
+    const pill = document.querySelector('#inkDock .ink-dock-pill');
     const bs = getComputedStyle(bar), as = getComputedStyle(act), is = getComputedStyle(idle);
+    const ps = getComputedStyle(pill);
     const af = getComputedStyle(act, '::after'), bf = getComputedStyle(bar, '::before');
-    const ar = act.getBoundingClientRect(), br = bar.getBoundingClientRect();
+    const ar = act.getBoundingClientRect(), br = bar.getBoundingClientRect(), pr = pill.getBoundingClientRect();
     return {
       theme:document.documentElement.getAttribute('data-theme'),
       barShadow:bs.boxShadow, barBorderTop:bs.borderTopWidth, barBg:bs.backgroundColor,
-      actShadow:as.boxShadow, actBorderBottom:as.borderBottomWidth, actBg:as.backgroundColor,
-      idleShadow:is.boxShadow, idleBorderBottom:is.borderBottomWidth,
-      after:{content:af.content, width:af.width, height:af.height, bottom:af.bottom,
-             bg:af.backgroundColor, position:af.position},
-      before:{content:bf.content, height:bf.height, top:bf.top, bg:bf.backgroundColor},
-      idleBg:is.backgroundColor, vh:innerHeight,
+      barRadius:bs.borderTopLeftRadius, dockSel:bar.dataset.sel,
+      actShadow:as.boxShadow, actBorderBottom:as.borderBottomWidth, actBg:as.backgroundColor, actColor:as.color,
+      idleShadow:is.boxShadow, idleBorderBottom:is.borderBottomWidth, idleBg:is.backgroundColor, idleColor:is.color,
+      after:{content:af.content}, before:{content:bf.content},
+      pillDisp:ps.display, pillBg:ps.backgroundColor, pillShadow:ps.boxShadow,
+      pillH:+pr.height.toFixed(1), pillW:+pr.width.toFixed(1),
+      pillDX:+(pr.left - br.left).toFixed(1),
+      vh:innerHeight,
       btnBottom:+ar.bottom.toFixed(1), barTop:+br.top.toFixed(1),
-      dockHeight:+br.height.toFixed(1)
+      barBottom:+br.bottom.toFixed(1), dockHeight:+br.height.toFixed(1)
     };
   });
   /* 当前为夜晚主题 */
   const T1 = await tProbe();
-  ok('T1 v1.0.7 夜晚：页签条透明无投影，选中键实心靓蓝（--accent）、未选落 --edge-strong',
-     T1.theme === 'dark' && T1.barShadow === 'none'
-     && T1.actShadow === 'none' && T1.idleShadow === 'none'
-     && T1.actBg === 'rgb(91, 104, 214)' && T1.idleBg === 'rgb(0, 0, 0)', T1);
-  ok('T2 四键各自 1px 发丝边，条本身无框',
-     T1.actBorderBottom === '1px' && T1.idleBorderBottom === '1px' && T1.barBorderTop === '0px',
+  ok('T1 v1.1.0 夜晚：dock 深灰底 #2E2E2E + 黑色滑块（48×34），图标白、按钮自身透明',
+     T1.theme === 'dark' && T1.barBg === 'rgb(46, 46, 46)' && T1.barRadius === '999px'
+     && T1.pillDisp === 'block' && T1.pillBg === 'rgb(0, 0, 0)' && T1.pillShadow !== 'none'
+     && Math.abs(T1.pillW - 48) < 0.6 && Math.abs(T1.pillH - 34) < 0.6
+     && T1.dockSel === 'bill' && T1.actBg === 'rgba(0, 0, 0, 0)' && T1.idleBg === 'rgba(0, 0, 0, 0)'
+     && T1.actColor === 'rgb(255, 255, 255)' && T1.idleColor === 'rgb(255, 255, 255)', T1);
+  ok('T2 v1.1.0 四键无描边（0px），条本身无框', 
+     T1.actBorderBottom === '0px' && T1.idleBorderBottom === '0px' && T1.barBorderTop === '0px',
      {active:T1.actBorderBottom, idle:T1.idleBorderBottom, bar:T1.barBorderTop});
-  ok('T3 选中态无 ::after 短指示条（改胶囊淡底 + 主色字）',
+  ok('T3 选中态无 ::after 短指示条（Inkline 改为滑块）',
      T1.after.content === 'none', T1.after);
-  ok('T4 无旧指示条 / 无顶边缓冲带，选中态只由背景色区分',
-     T1.after.content === 'none' && T1.before.content === 'none' && T1.actBg !== T1.idleBg,
-     {after:T1.after.content, before:T1.before.content, act:T1.actBg, idle:T1.idleBg});
-  ok('T5 v1.0.7 页签条干放在顶栏上（无边框、无面色块、无投影）',
-     T1.barBorderTop === '0px' && T1.barBg === 'rgba(0, 0, 0, 0)' && T1.barShadow === 'none', T1);
-  ok('T6 胶囊无 ::before 顶边缓冲带（悬浮胶囊与面板留呼吸位）',
-     T1.before.content === 'none', T1.before);
+  ok('T4 无旧指示条 / 无顶边缓冲带，选中态只由滑块位置区分（按钮背景不变）',
+     T1.after.content === 'none' && T1.before.content === 'none' && T1.actBg === T1.idleBg
+     && T1.pillDisp === 'block', {after:T1.after.content, before:T1.before.content, act:T1.actBg, idle:T1.idleBg});
+  ok('T5 v1.1.0 dock 为悬浮实色胶囊（有底色 / 圆角 / 投影，不再干放顶栏）',
+     T1.barBorderTop === '0px' && T1.barBg === 'rgb(46, 46, 46)' && T1.barShadow !== 'none'
+     && T1.barRadius === '999px', T1);
+  ok('T6 胶囊无 ::before 顶边缓冲带', T1.before.content === 'none', T1.before);
   await pq.evaluate(() => window.__toggleTheme());   // 切回白天
   await wait(320);
   const T7 = await tProbe();
-  ok('T7 v1.0.7 白天：选中键实心靓蓝（--accent）+ 白字，未选面色 + 发丝边',
-     T7.theme === null && T7.actBg === 'rgb(63, 73, 173)'
-     && T7.barBg === 'rgba(0, 0, 0, 0)' && T7.barShadow === 'none'
-     && T7.after.content === 'none' && T7.before.content === 'none', T7);
-  ok('T8 页签条高 28px，昼夜一致（不再有离底呼吸位）',
-     T7.dockHeight === T1.dockHeight && T7.dockHeight === 28, T7);
-  ok('T9 v1.1.9 dock 修复全程无运行时错误', qErrors.length === tErrBase, qErrors.slice(tErrBase));
+  ok('T7 v1.1.0 白天：dock #DFE3EB 底 + 白色滑块，图标黑、按钮自身透明',
+     T7.theme === null && T7.barBg === 'rgb(223, 227, 235)' && T7.pillBg === 'rgb(255, 255, 255)'
+     && T7.actBg === 'rgba(0, 0, 0, 0)' && T7.idleBg === 'rgba(0, 0, 0, 0)'
+     && T7.actColor === 'rgb(0, 0, 0)' && T7.idleColor === 'rgb(0, 0, 0)'
+     && T7.barShadow !== 'none' && T7.after.content === 'none' && T7.before.content === 'none', T7);
+  ok('T8 v1.1.0 dock 高 48、滑块高 34，昼夜一致；离底 8px',
+     T7.dockHeight === T1.dockHeight && T7.dockHeight === 48
+     && T7.pillH === T1.pillH && T7.pillH === 34
+     && Math.abs(T7.vh - T7.barBottom - 8) < 0.6,
+     {h:T7.dockHeight, pillH:T7.pillH, gap:T7.vh - T7.barBottom});
+  ok('T9 v1.1.0 dock 校验全程无运行时错误', qErrors.length === tErrBase, qErrors.slice(tErrBase));
   /* ===== U) v1.2.0 剩余三处反色高亮归一（真实 DOM 计算样式 + CSSOM 规则） ===== */
   const uErrBase = qErrors.length;
   const uAll = async () => {
@@ -1509,27 +1546,33 @@ const SET_HELPERS = () => {
   const padM = vMeas.filter(x => x.pad);
 
   /* v1.1.3：body 左右内边距 16px，dock 与内容列同宽（min(calc(100% - 32px), --col-w)）。 */
-  ok('V1 360px 手机档：内容列 340 / 页签条 186（内容宽）/ 日历格 32 / 记账三键 28 / 字号 12',
-     v360.app.w === 340 && Math.abs(v360.dock.w - 186.1) < 1 && v360.day.h === 32 && v360.fbtn.h === 28
+  ok('V1 360px 手机档：内容列 336（360 − 2×12 --ink-page-x）/ 竖屏 dock 294（72×4+6）/ 日历格 32 / 记账三键 28 / 字号 12',
+     v360.app.w === 336 && Math.abs(v360.dock.w - 294) < 1 && v360.dock.h === 48 && v360.day.h === 32 && v360.fbtn.h === 28
      && Math.abs(v360.fs - 12) < 0.15,
-     {app:v360.app.w, dock:v360.dock.w, day:v360.day.h, fbtn:v360.fbtn.h, fs:v360.fs});
-  ok('V2 470px 手机档零回归：内容列 450 / 字号 14 / 日历格 32 / 页签条 202（内容宽）',
-     v470.app.w === 450 && Math.abs(v470.fs - 14) < 0.1 && v470.day.h === 32
-     && Math.abs(v470.dock.w - 202.1) < 1,
-     {app:v470.app.w, fs:v470.fs, day:v470.day.h, dock:v470.dock.w});
+     {app:v360.app.w, dock:v360.dock.w, h:v360.dock.h, day:v360.day.h, fbtn:v360.fbtn.h, fs:v360.fs});
+  ok('V2 470px 手机档零回归：内容列 446（470 − 2×12）/ 字号 14 / 日历格 32 / 竖屏 dock 294×48',
+     v470.app.w === 446 && Math.abs(v470.fs - 14) < 0.1 && v470.day.h === 32
+     && Math.abs(v470.dock.w - 294) < 1 && v470.dock.h === 48,
+     {app:v470.app.w, fs:v470.fs, day:v470.day.h, dock:v470.dock.w, h:v470.dock.h});
   ok('V3 三档平板视口内容占屏比均 >=60%（改前实测 56% / 42% / 33.6%）',
      padM.every(x => x.app.w / x.vw >= 0.60),
      [v768,v1024,v1280].map(x => x.tag + ':' + (x.app.w/x.vw*100).toFixed(1) + '%'));
-  /* v1.1.2：宽屏内容列上限 860→940、视口减项 220→200（顶栏/卡片向两边扩展）。 */
-  ok('V4 宽屏内容列 = clamp(560, vw−200, 940)，左右间隙相等（居中）',
-     padM.every(x => Math.abs(x.app.w - Math.max(560, Math.min(x.vw - 200, 940))) < 1
-       && Math.abs(x.app.left - (x.vw - x.app.left - x.app.w)) < 2),
+  /* v1.1.3：平板竖屏仍宽屏内容列（clamp 940 居中）；平板横屏改左侧 Rail 84 宽 + 内容贴右（左让 96 / 右 14）。 */
+  const pV = padM.filter(x => x.tag === '平板竖768'), pH = padM.filter(x => x.tag !== '平板竖768');
+  ok('V4 平板竖屏内容列 = clamp(560, vw−200, 940) 居中；横屏内容 = vw−110（左 96 rail / 右 14）',
+     pV.every(x => Math.abs(x.app.w - Math.max(560, Math.min(x.vw - 200, 940))) < 1
+       && Math.abs(x.app.left - (x.vw - x.app.left - x.app.w)) < 2)
+     && pH.every(x => Math.abs(x.app.w - (x.vw - 96 - 14)) < 1 && Math.abs(x.app.left - 96) < 1),
      padM.map(x => x.tag + ':w' + x.app.w + '/L' + x.app.left.toFixed(1)
        + '/R' + (x.vw - x.app.left - x.app.w).toFixed(1)));
-  ok('V5 v1.0.7 宽屏页签仍在顶栏右端横排（无左侧竖栏）',
-     padM.every(x => x.barFlexDir === 'row' && x.dock.h === 28
-                  && x.barBorderRight === '0px' && x.barBorder === '0px'
-                  && x.dock.left + x.dock.w <= x.vw),
+  ok('V5 平板竖屏顶栏四键横排（h28）；横屏改左侧纵向 Rail（left 8 / w84 / h280 / column）',
+     pV.every(x => x.barFlexDir === 'row' && x.dock.h === 28
+                && x.barBorderRight === '0px' && x.barBorder === '0px'
+                && x.dock.left + x.dock.w <= x.vw)
+     && pH.every(x => x.barFlexDir === 'column' && Math.abs(x.dock.w - 84) < 1
+                   && Math.abs(x.dock.h - 280) < 1 && Math.abs(x.dock.left - 8) < 1
+                   && x.barBorderRight === '0px' && x.barBorder === '0px'
+                   && x.dock.left + x.dock.w <= x.vw),
      padM.map(x => x.tag + ':l' + x.dock.left + '/w' + x.dock.w + '/h' + x.dock.h
                 + '/vh' + x.vh + '/' + x.barFlexDir + '/bR' + x.barBorderRight + '/bT' + x.barBorder));
   ok('V6 平板无横向溢出（scrollWidth <= clientWidth）',
@@ -1551,9 +1594,9 @@ const SET_HELPERS = () => {
      && padM.filter(x=>x.theme==='dark').every(x => x.bg === 'rgb(0, 0, 0)')
      && padM.every(x => x.barBorderRight === '0px' && x.barBorder === '0px'),
      padM.map(x => x.tag + '/' + x.theme + ':' + x.bg + '/bR' + x.barBorderRight));
-  ok('V13 面板顶：平板 60px（body 14 + 顶栏 46）/ 手机 56px（.app 10 + 顶栏 46）',
-     Math.abs(v768.panel.top - 60) < 0.01 && Math.abs(v1024.panel.top - 60) < 0.01
-     && Math.abs(v360.panel.top - 56) < 0.01,
+  ok('V13 面板顶：平板竖屏 60px（body 14 + 顶栏 46）/ 横屏 50.6px（body 顶 0 + 顶栏 14 + 品牌行）/ 手机 39px',
+     Math.abs(v768.panel.top - 60) < 0.01 && Math.abs(v1024.panel.top - 50.6) < 0.01
+     && Math.abs(v360.panel.top - 39) < 0.01,
      {竖768:v768.panel.top, 手机360:v360.panel.top, 横1024:v1024.panel.top});
   ok('V12 平板全流程零运行时错误', vpErrors.length === 0, vpErrors);
 
@@ -1587,13 +1630,13 @@ const SET_HELPERS = () => {
              beforeDisplay:getComputedStyle(dock,'::before').display,
              beforeContent:getComputedStyle(dock,'::before').content };
   });
-  ok('W1 v1.0.7 body 顶 0 / 底 0（页签移顶栏后不再留胶囊让位）/ .app 顶 10px',
-     wM.padTop === '0px' && wM.padBottom === '0px' && wM.appPT === '10px',
+  ok('W1 v1.1.1 body 顶 0 / 底 0 / .app 顶 0（状态栏 --sat 移到 .topbar 顶内距）',
+     wM.padTop === '0px' && wM.padBottom === '0px' && wM.appPT === '0px',
      {t:wM.padTop, b:wM.padBottom, a:wM.appPT});
-  ok('W7 v1.0.7 面板顶 = 56px（body 顶 0 + .app 内距 10 + 顶栏 46）',
-     Math.abs(wM.panelTop - 56) < 0.01, wM.panelTop);
-  ok('W2 v1.0.7 页签在顶栏：面板内容不再被底部胶囊遮挡（面板底可越过首屏）',
-     wM.dock.top < wM.panel.top, {dockTop:wM.dock.top, panelTop:wM.panel.top});
+  ok('W7 v1.1.1 面板顶 = 39px（body 顶 0 + .app 0 + 顶栏 39）',
+     Math.abs(wM.panelTop - 39) < 0.01, wM.panelTop);
+  ok('W2 v1.1.0 竖屏 dock 固定悬浮在视口底部，面板内容自然滚过 dock / 手势条下方',
+     wM.dock.top > wM.panel.top && wM.dock.top > 600, {dockTop:wM.dock.top, panelTop:wM.panel.top});
   ok('W3 v1.0.7 手机端页签条由四键撑开（无整框、无 ::before 缓冲带）',
      wM.dock.w > 0 && wM.dock.w < 340 && wM.borderTop === '0px' && wM.beforeContent === 'none',
      {w:wM.dock.w, border:wM.borderTop, before:wM.beforeContent});
@@ -1615,22 +1658,95 @@ const SET_HELPERS = () => {
              beforeContent:getComputedStyle(bar,'::before').content,
              btnRects };
   });
-  ok('W4 v1.0.7 962×601 宽屏页签仍在顶栏右端横排（无左侧竖栏）',
-     wP.barFlexDir === 'row' && wP.dock.top < 60 && wP.barBorderRight === '0px' && wP.barBorderTop === '0px'
-     && wP.dock.left + wP.dock.w <= wP.vw,
+  ok('W4 962×601 平板横屏：页签改左侧纵向 Rail（left 8 / w84 / h280 / column），靠上往下排',
+     wP.barFlexDir === 'column' && Math.abs(wP.dock.left - 8) < 1 && Math.abs(wP.dock.w - 84) < 1
+     && Math.abs(wP.dock.h - 280) < 1 && Math.abs(wP.dock.top - 12) < 1
+     && wP.barBorderRight === '0px' && wP.barBorderTop === '0px' && wP.dock.left + wP.dock.w <= wP.vw,
      {dock:wP.dock, vw:wP.vw, vh:wP.vh, dir:wP.barFlexDir, bR:wP.barBorderRight, bT:wP.barBorderTop});
   ok('W5 侧栏无 ::before 缓冲带（content:none，元素不生成）且无横向溢出',
      wP.beforeContent === 'none' && wP.sw <= wP.vw,
      {before:wP.beforeContent, sw:wP.sw, vw:wP.vw});
-  ok('W6 宽屏内容列 762px 居中（左右间隙相等）',
-     wP.app.w === 762 && Math.abs((wP.app.left) - (wP.vw - wP.app.left - wP.app.w)) < 2,
+  ok('W6 宽屏内容列 852px（962 − 96 rail 让位 − 14 右距）',
+     wP.app.w === 852 && Math.abs(wP.app.left - 96) < 1,
      {appW:wP.app.w, L:wP.app.left, R:+(wP.vw - wP.app.left - wP.app.w).toFixed(1)});
-  ok('W8 v1.0.7 宽屏四键同行横排（top 相等）、同宽等高',
+  ok('W8 平板横屏四键纵排靠上往下：同宽 68 / 同高 64 / 间距 72（64+8），top 12→84→156→228',
      wP.btnRects.length === 4
-     && new Set(wP.btnRects.map(r => r.top)).size === 1
-     && new Set(wP.btnRects.map(r => r.w)).size === 1
-     && new Set(wP.btnRects.map(r => r.h)).size === 1,
+     && new Set(wP.btnRects.map(r => r.top)).size === 4
+     && new Set(wP.btnRects.map(r => r.w)).size === 1 && new Set(wP.btnRects.map(r => r.h)).size === 1
+     && wP.btnRects.every((r, i) => Math.abs(r.top - (12 + i * 72)) < 1),
      wP.btnRects);
+
+  /* ===== Y) v1.1.5：平板横屏（真实 DOM，1024×768）——账单日期在上流水两列 / 资产两卡 / 设置独立两列 ===== */
+  await wp.setViewport({width:1024, height:768, deviceScaleFactor:1});
+  await wait(280);
+  const landCols = async (tab) => {
+    await wp.evaluate(t => { document.getElementById(t).click(); window.scrollTo(0,0); }, tab);
+    await wait(240);
+    return wp.evaluate(() => {
+      const R = s => { const e=document.querySelector(s); if(!e) return null; const r=e.getBoundingClientRect(); return {x:+r.left.toFixed(1),w:+r.width.toFixed(1),y:+r.top.toFixed(1),h:+r.height.toFixed(1),b:+r.bottom.toFixed(1)}; };
+      const rows = [...document.querySelectorAll('.flow-list .flow-row')].slice(0,4).map(e=>{const r=e.getBoundingClientRect();return {x:+r.left.toFixed(1),y:+r.top.toFixed(1),w:+r.width.toFixed(1)}});
+      const cols = [...document.querySelectorAll('#settingsBody .set-col')].map(c=>({
+        col:c.dataset.col,
+        secs:[...c.querySelectorAll('.set-sec')].map(e=>{const r=e.getBoundingClientRect();return {h:(e.querySelector('h3')||{}).textContent.trim().replace(/仅 App 内生效/,''),x:+r.left.toFixed(1),y:+r.top.toFixed(1),w:+r.width.toFixed(1)}})
+      }));
+      return { tab:document.body.className, cal:R('.cal'), datebar:R('.datebar'), flow:R('#flow'),
+        flowDisp:document.querySelector('.flow-list') ? getComputedStyle(document.querySelector('.flow-list')).display : null,
+        flowRows:rows,
+        g:[...document.querySelectorAll('.asset-group')].map(e=>{const r=e.getBoundingClientRect();return {x:+r.left.toFixed(1),w:+r.width.toFixed(1)}}),
+        cols, hasOldTip:document.body.innerText.includes('支出与收入各有独立分类'),
+        sum:[...document.querySelectorAll('.asset-summary .card')].map(e=>{const r=e.getBoundingClientRect();return {x:+r.left.toFixed(1),w:+r.width.toFixed(1)}}) };
+    });
+  };
+  const landBill = await landCols('tabBill');
+  const landAsset = await landCols('tabAsset');
+  const landSet = await landCols('tabSet');
+  ok('Y1 v1.1.5 平板横屏账单页：日历卡 + 日期条在上、流水条在下（同宽 914），流水卡片两列一排（各 454 / gap 6）',
+     Math.abs(landBill.cal.x - 96) < 1 && Math.abs(landBill.cal.w - 914) < 1
+     && Math.abs(landBill.datebar.y - (landBill.cal.b + 10)) < 1
+     && Math.abs(landBill.flow.y - (landBill.datebar.b + 10)) < 1
+     && Math.abs(landBill.flow.x - landBill.cal.x) < 1 && Math.abs(landBill.flow.w - landBill.cal.w) < 1
+     && landBill.flowDisp === 'grid' && landBill.flowRows.length === 4
+     && Math.abs(landBill.flowRows[0].w - 454) < 1 && Math.abs(landBill.flowRows[1].w - 454) < 1
+     && Math.abs(landBill.flowRows[0].y - landBill.flowRows[1].y) < 1
+     && Math.abs(landBill.flowRows[1].x - (landBill.flowRows[0].x + landBill.flowRows[0].w + 6)) < 1
+     && landBill.flowRows[2].y > landBill.flowRows[0].y && Math.abs(landBill.flowRows[2].x - landBill.flowRows[0].x) < 1,
+     {cal:landBill.cal, datebar:landBill.datebar, flow:landBill.flow, rows:landBill.flowRows});
+  ok('Y2 v1.1.3 平板横屏资产页：顶部三卡保持三列，下方资产 / 信贷两卡各 452 均分（gap 10）',
+     landAsset.sum.length === 3 && Math.abs(landAsset.sum[0].w - 298) < 1
+     && landAsset.g.length === 2 && Math.abs(landAsset.g[0].w - 452) < 1 && Math.abs(landAsset.g[1].w - 452) < 1
+     && Math.abs(landAsset.g[1].x - (landAsset.g[0].x + landAsset.g[0].w + 10)) < 1,
+     landAsset);
+  const sL = landSet.cols.find(c => c.col === 'left'), sR = landSet.cols.find(c => c.col === 'right');
+  ok('Y3 v1.1.6 平板横屏设置页：删说明文字，左右独立两列（各 452 / gap 10）；日期行列显示移到底下（左列末张），左「分类」与右「标签」平行（top 差 ≤2px）',
+     !!sL && !!sR && sL.secs.length === 5 && sR.secs.length === 4
+     && JSON.stringify(sL.secs.map(x=>x.h)) === JSON.stringify(['坚果云服务','屏幕方向','分类','数据','日期行列显示'])
+     && JSON.stringify(sR.secs.map(x=>x.h)) === JSON.stringify(['明暗切换','添加账户','标签','坚果云账号'])
+     && Math.abs(sL.secs[0].w - 452) < 1 && Math.abs(sR.secs[0].w - 452) < 1
+     && Math.abs(sR.secs[0].x - (sL.secs[0].x + sL.secs[0].w + 10)) < 1
+     && sL.secs.every((x,i,a) => i === 0 || x.y > a[i-1].y)
+     && sR.secs.every((x,i,a) => i === 0 || x.y > a[i-1].y)
+     && Math.abs(sL.secs[2].y - sR.secs[2].y) <= 2   /* v1.1.6：分类 ↔ 标签平行 */
+     && sL.secs[4].y > sL.secs[3].y                  /* v1.1.6：日期行列显示移到底下（数据之后） */
+     && sL.secs[4].y > sR.secs[3].y - 1              /* 左列末张已低于右列末张顶部 */
+     && landSet.hasOldTip === false && /\btab-set\b/.test(landSet.tab) && !/\btab-asset\b/.test(landSet.tab),
+     {tab:landSet.tab, left:sL, right:sR, hasOldTip:landSet.hasOldTip});
+  await wp.evaluate(() => { document.getElementById('tabOv').click(); });
+  await wait(260);
+  const ovLand = await wp.evaluate(() => {
+    const blocks = [...document.querySelectorAll('#flow .ov-heat')];
+    const cells = [...document.querySelectorAll('#flow .ov-cell')];
+    return {
+      rows: blocks.map(b => new Set([...b.querySelectorAll('.ov-cell')].map(c => Math.round(c.getBoundingClientRect().top))).size),
+      w: +cells[0].getBoundingClientRect().width.toFixed(1),
+      n: cells.length,
+      overflow: [...document.querySelectorAll('#flow .ov-val')].filter(e => e.scrollWidth > e.clientWidth + 1).length
+    };
+  });
+  ok('Y4 v1.1.4 平板横屏总览：三块本年网格 12 个月排成一行（每块 1 行），单格约 76px、无截断',
+     ovLand.n === 36 && ovLand.rows.length === 3 && ovLand.rows.every(r => r === 1)
+     && Math.abs(ovLand.w - 76) < 1 && ovLand.overflow === 0, ovLand);
+  await wp.evaluate(() => { document.getElementById('tabAsset').click(); });
+  await wait(200);
 
   /* ===== X) v1.2.5：平板竖屏贴顶 + 弹层垂直居中（真实 DOM） ===== */
   await wp.setViewport({width:768, height:1024, deviceScaleFactor:1});
@@ -2045,11 +2161,11 @@ const SET_HELPERS = () => {
   ok('Z22b 面板收在 .app 内容区下沿：账单页长列表撑满（间隙 0），资产页内容少时自然收短',
      Math.abs(z22bill.gapPanelToAppInnerBottom) < 0.5
      && z22asset.gapPanelToAppInnerBottom >= 0, z22bill);
-  ok('Z22c v1.0.7 页签在顶栏：面板从顶栏下方起算，body 不再为胶囊留底距',
-     z22bill.gapPanelToDock < 0 && z22asset.gapPanelToDock < 0
-     && z22bill.bodyPadB === '0px' && Math.abs(z22bill.appPadB) < 0.01, z22bill);
+  ok('Z22c v1.1.0 竖屏 dock 悬浮：账单长列表越过 dock 下方，.app 底部让位 68px，body 底 0',
+     z22bill.gapPanelToDock < 0 && z22bill.bodyPadB === '0px'
+     && Math.abs(z22bill.appPadB - 68) < 0.01 && Math.abs(z22asset.appPadB - 68) < 0.01, z22bill);
   /* v1.0.13：资产页上下内距 12→10（与卡片间距统一），资产页内容少时 flow 由 371 收为 367。 */
-  ok('Z22d 面板几何：账单页长列表撑满（≈1081）/ 资产页内容少时收在 367',
+  ok('Z22d 面板几何：账单页长列表撑满（≈1081）/ 资产页内容少时收在 367（v1.1.2 系统字体行高）',
      z22bill.tab === '账单' && z22asset.tab === '资产'
      && z22bill.flowH > 1000 && z22bill.flowH < 1200
      && Math.abs(z22asset.flowH - 367) < 0.6,
@@ -2119,22 +2235,22 @@ const SET_HELPERS = () => {
       bodyScrollable: document.documentElement.scrollHeight > innerHeight
     };
   });
-  ok('Z23 v1.0.7 页签条高 28px、贴顶栏（dockTop 20 = body 顶 0 + 顶栏内距 20）',
-     Math.abs(z23.dockTop - 20) < 0.01 && Math.abs(z23.dockH - 28) < 0.01, z23);
-  ok('Z23b 页签条内距 0；四键等宽 × 28px',
-     Math.abs(parseFloat(z23.padTop)) < 0.01 && Math.abs(parseFloat(z23.padLeft)) < 0.01
-     && Math.abs(parseFloat(z23.padRight)) < 0.01 && Math.abs(parseFloat(z23.padB)) < 0.01
-     && z23.btnH.length === 4 && z23.btnH.every(h => h === 28)
+  ok('Z23 v1.1.0 竖屏 dock 高 48px、贴视口底部 8px（槽底 = 内衬 3 + 滑块 34 + 内衬 3）',
+     Math.abs(z23.dockH - 48) < 0.01 && Math.abs(z23.gapBtnToVH - 8) < 0.6
+     && Math.abs(z23.dockTop - (z23.vh - 8 - 48)) < 0.6, z23);
+  ok('Z23b 竖屏 dock 四边内衬 3px；四键等宽 × 48px',
+     Math.abs(parseFloat(z23.padTop) - 3) < 0.01 && Math.abs(parseFloat(z23.padLeft) - 3) < 0.01
+     && Math.abs(parseFloat(z23.padRight) - 3) < 0.01 && Math.abs(parseFloat(z23.padB) - 3) < 0.01
+     && z23.btnH.length === 4 && z23.btnH.every(h => h === 48)
      && new Set(z23.btnW).size === 1, z23);
 
-  ok('Z23c v1.0.7 面板自由高度（内容可超一屏），页签在顶部不占用底部空间',
-     z23.panelBottom > z23.vh && z23.dockTop < 60 && z23.dockH === 28,
+  ok('Z23c v1.1.0 面板自由高度（内容可超一屏），页面可滚动、dock 不占用顶部空间',
+     z23.panelBottom > z23.vh && z23.bodyScrollable && z23.dockTop > 600 && z23.dockH === 48,
      z23);
-  /* Z24 v1.3.0：面板↔dock 呼吸位 16→8px —— 只把 body 让位 54→46px，
-     dock 盒高 45px 与 .app 底内距 7px 一个字不动（不是靠把面板拽下去、也不是贴边）。 */
-  ok('Z24 v1.0.7 页签在面板上方（dock 顶 < 面板顶），条高 28px',
-     Math.abs(z23.dockH - 28) < 0.01 && z23.dockTop < z23.panelBottom,
-     {gap:Math.round((z23.dockTop - z23.panelBottom) * 100) / 100, dockH:z23.dockH});
+  ok('Z24 v1.1.0 手势条让位：.app 底内距 68px（dock 48 + 离底 8 + 余量 12），dock 之上内容可滚过',
+     Math.abs(z23.dockH - 48) < 0.01 && Math.abs(parseFloat(z23.appPadB) - 68) < 0.01
+     && z23.bodyPadB === '0px',
+     {gap:Math.round((z23.dockTop - z23.panelBottom) * 100) / 100, dockH:z23.dockH, appPadB:z23.appPadB});
 
   /* ---- Z25 v1.1.7：标签移到第二行首块、无标签放横线占位符、金额列纯金额 -------
      v1.3.5 曾把标签放金额前随金额浮动；v1.1.6 标签移到第二行原时间位；v1.1.7 无标签改横线占位符。 */
@@ -2315,8 +2431,8 @@ const SET_HELPERS = () => {
      && HV.nCells === 36 && HV.back === false && HV.toggles === 0, HV);
   ok('AA1 v1.0.7 三块为面色块：1px 发丝边 + 14px 圆角（墨账：块靠边不靠投影）',
      HV.borderTop.every(w => w === '1px') && HV.borderAll.every(x => x === '1px/1px/1px/1px'), HV.borderAll);
-  ok('AA2 块间 10px 呼吸位（.ov-heat margin-top:10px，不再 6px 白隙叠线）',
-     HV.gaps.length === 2 && HV.gaps.every(g => Math.abs(g - 10) < 0.6), HV.gaps);
+  ok('AA2 块间呼吸位：竖屏压紧到 9px（v1.1.1，宽屏仍 10px），不再 6px 白隙叠线',
+     HV.gaps.length === 2 && HV.gaps.every(g => Math.abs(g - 9) < 0.6), HV.gaps);
   ok('AA3 12 个月格严格等宽、每块三列四行（手机档）、无热力深浅',
      HV.mos.join(',') === '1,2,3,4,5,6,7,8,9,10,11,12'
      && HV.rowTops.length === 3 && HV.rowTops.every(n => n >= 1) && HV.widths.every(w => w === HV.widths[0])
@@ -2324,14 +2440,14 @@ const SET_HELPERS = () => {
   ok('AA4 竖线走 --edge-strong 分隔线色（墨账：1px 细线，字号不影响线条观感）',
      HV.sepColor === 'rgb(194, 201, 214)',
      {sepFs:HV.sepFs, titleFs:HV.titleFs, color:HV.sepColor});
-  ok('AA5 选中页签＝主色实心白字 + 加粗；未选＝面色 + ink 常规字',
-     HV.tabFsA === HV.tabFsI && HV.tabColorA === 'rgb(255, 255, 255)'
-     && HV.tabWeightA === '700' && HV.tabWeightI === '600'
-     && HV.tabColorI === 'rgb(26, 34, 49)',
+  ok('AA5 v1.1.0 竖屏 dock 四键图标同色（ink #000，不随选中变色），选中只由滑块表达',
+     HV.tabFsA === HV.tabFsI && HV.tabColorA === HV.tabColorI
+     && HV.tabColorA === 'rgb(0, 0, 0)' && HV.tabColorI === 'rgb(0, 0, 0)'
+     && HV.tabWeightA === '700' && HV.tabWeightI === '600',
      {a:[HV.tabFsA,HV.tabColorA,HV.tabWeightA], i:[HV.tabFsI,HV.tabColorI,HV.tabWeightI]});
-  ok('AA6 四键无相对上移（top:0），页签条高 28、内距 0、body 无底部让位',
+  ok('AA6 v1.1.0 四键无相对上移（top:0），竖屏 dock 高 48、内衬 3px、body 底 0（让位由 .app 68px 承担）',
      HV.btnTop.every(t => t === '0px')
-     && Math.abs(HV.dockH - 28) < 0.05 && Math.abs(parseFloat(HV.dockPadB)) < 0.01 && HV.bodyPadB === '0px', HV);
+     && Math.abs(HV.dockH - 48) < 0.05 && Math.abs(parseFloat(HV.dockPadB) - 3) < 0.01 && HV.bodyPadB === '0px', HV);
   /* v1.5.2：三要素不再撑满剩余宽度（三等分会把「支出」贴住日期、「结余」贴住右缘），
      改为按内容取宽（flex-grow 0）+ 左右 auto 居中，格间固定 14px；字重与日期同为 700；
      流水条上方那条分割线（暗色下像白线）已从 .datebar 移除。
@@ -2394,11 +2510,11 @@ const SET_HELPERS = () => {
   ok('AB3 顶栏按钮走 --r-sm 10px，月份格仍是直角',
      RD.bx === 10 && RD.cell.length === 1 && pxN(RD.cell[0]) === 0,
      {bx:RD.bx, cell:RD.cell});
-  ok('AB4 v1.0.7 页签四键圆角 10px（--r-sm 令牌，选中态实心主色）',
-     RD.btn.length === 4 && RD.btn.every(b => b.join('/') === '10px/10px/10px/10px'), RD.btn);
-  ok('AB5 圆角未撬动几何：块间 10px / 页签条高 28 / 四键 top:0',
-     RD.gaps.length === 2 && RD.gaps.every(g => Math.abs(g - 10) < 0.6)
-     && Math.abs(RD.dockH - 28) < 0.05 && RD.btnTop === '0px', RD);
+  ok('AB4 v1.1.0 竖屏 dock 四键圆角 12px（--ink-r-md），选中由滑块表达',
+     RD.btn.length === 4 && RD.btn.every(b => b.join('/') === '12px/12px/12px/12px'), RD.btn);
+  ok('AB5 圆角未撬动几何：块间 9px（竖屏压紧档）/ 竖屏 dock 高 48 / 四键 top:0',
+     RD.gaps.length === 2 && RD.gaps.every(g => Math.abs(g - 9) < 0.6)
+     && Math.abs(RD.dockH - 48) < 0.05 && RD.btnTop === '0px', RD);
   /* 滚到底：末条底边 vs 面板底边，必须留出 >2px 的空隙，不叠成 4px 大黑边 */
   const SC = await hp.evaluate(fx => {
     document.getElementById('tabBill').click();
@@ -2472,6 +2588,7 @@ const SET_HELPERS = () => {
         .filter(id => document.getElementById(id)),
       appTop: +R(document.querySelector('.app')).top.toFixed(2),
       appPT: parseFloat(getComputedStyle(document.querySelector('.app')).paddingTop) || 0,
+      topbarH: +R(document.querySelector('.topbar')).height.toFixed(2),
       pageOverX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       panelTop: +R(document.querySelector('.panel')).top.toFixed(2),
       cards: cards,
@@ -2507,8 +2624,8 @@ const SET_HELPERS = () => {
      && TB.sums.some(v => v !== '0.00')
      && TB.cellN === 36 && TB.cellBad === 0 && TB.cellEllipsis === 0,
      {sums:TB.sums, signs:TB.cellSigns, bad:TB.cellBad, ell:TB.cellEllipsis, wide:TB.wide});
-  ok('AC6 v1.0.7 顶栏占位正确：面板顶 = .app 顶 + .app 内距 10 + 顶栏 46 = 56px',
-     Math.abs(TB.panelTop - (TB.appTop + TB.appPT + 46)) < 0.01, TB);
+  ok('AC6 v1.1.1 顶栏占位正确：面板顶 = .app 顶 + .app 内距 0 + 顶栏高（状态栏 --sat 在顶栏内）',
+     Math.abs(TB.panelTop - (TB.appTop + TB.appPT + TB.topbarH)) < 0.01, TB);
   await hp.close();
 
   await wp.close();

@@ -2,6 +2,7 @@ package com.amhub.app;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
@@ -36,6 +37,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> pendingCallback;
     private float density = 1f;
     private int insetTop, insetBottom;   // 系统栏安全区（px）
+    private int lastOrientation = Configuration.ORIENTATION_UNDEFINED;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -146,6 +148,18 @@ public class MainActivity extends Activity {
         return super.onKeyDown(keyCode, e);
     }
 
+    /** 供 AmhubBridge 调用：屏幕方向三选一（landscape 横屏 / portrait 竖屏 / 其它 跟随系统）。
+     *  用 SENSOR 变体允许 180° 翻转，比固定方向更符合平板使用习惯。 */
+    void applyOrientation(String mode) {
+        if ("landscape".equals(mode)) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        } else if ("portrait".equals(mode)) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
+        } else {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        }
+    }
+
     /** 供 AmhubBridge 调用：状态栏/导航条保持透明（edge-to-edge），只按页面色值亮度
      *  调整状态栏图标深浅，并让手势条（小白条）深浅随页面明暗主题。 */
     void applySystemBars(String colorHex, boolean darkHint) {
@@ -213,6 +227,22 @@ public class MainActivity extends Activity {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         pushSystemDark();
+        // 旋转后部分 WebView 不重算 device-width，页面会按旧宽度渲染而整体「变小」：
+        // 重新写入 viewport 并派发 resize，强制按新尺寸重排（与 pnl-hub 同法）。
+        if (newConfig.orientation != lastOrientation && web != null) {
+            lastOrientation = newConfig.orientation;
+            web.postDelayed(new Runnable() {
+                @Override public void run() {
+                    try {
+                        web.evaluateJavascript(
+                            "(function(){var m=document.querySelector('meta[name=viewport]');"
+                          + "if(m){var c=m.getAttribute('content');m.setAttribute('content','');"
+                          + "m.setAttribute('content',c);}"
+                          + "window.dispatchEvent(new Event('resize'));})()", null);
+                    } catch (Exception ignored) { }
+                }
+            }, 150);
+        }
     }
 
     @Override
@@ -261,12 +291,21 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** 把安全区 inset 写进页面 CSS 变量（页面以 var(--sat)/var(--sab) 留白）。 */
+    /** 把安全区 inset 写进页面 CSS 变量（页面以 var(--sat)/var(--sab) 留白）。
+     *  insets 尚未就绪（0）时不写，避免覆盖首帧脚本的兜底值；差值变化后派发 resize 让弹层重排。 */
     void injectSafeArea() {
         if (web == null) return;
-        web.evaluateJavascript(
-                "document.documentElement.style.setProperty('--sat','" + Math.round(insetTop / density) + "px');"
-                + "document.documentElement.style.setProperty('--sab','" + Math.round(insetBottom / density) + "px')",
-                null);
+        int top = Math.round(insetTop / density);
+        int bot = Math.round(insetBottom / density);
+        StringBuilder js = new StringBuilder();
+        if (top > 0) js.append("document.documentElement.style.setProperty('--sat','").append(top).append("px');");
+        if (bot > 0) js.append("document.documentElement.style.setProperty('--sab','").append(bot).append("px');");
+        js.append("window.dispatchEvent(new Event('resize'));");
+        web.evaluateJavascript(js.toString(), null);
+    }
+
+    /** 供桥接层在页面首帧同步读取安全区（CSS 像素）。 */
+    String getSafeAreaCss() {
+        return Math.round(insetTop / density) + "," + Math.round(insetBottom / density);
     }
 }

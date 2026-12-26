@@ -2,6 +2,69 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## 1.1.6 - 2026-12-26
+
+**平板横屏设置页：「日期行列显示」移到底下，分类 / 标签平行**
+
+- **列顺序**：平板横屏 `renderSettings()` 左列输出顺序改为 `[1,3,6,8,5]` —— 坚果云服务 / 屏幕方向 / 分类 / 数据 / 日期行列显示；右列保持 `[2,4,7,9]` —— 明暗切换 / 添加账户 / 标签 / 坚果云账号。
+- **平行对齐**：左列第 3 张「分类」与右列第 3 张「标签」同为 top ≈224–225px（差 1px），下方「数据」与「坚果云账号」同为 y461px；「日期行列显示」落到左列最底（y607）。其余视口仍单列原序，功能不变。
+- **回归**：`test-algorithm` 363/0、`test-amhub` 275/0、`test-apk-page` 62/0；Y3 断言改为 v1.1.6 口径（分类↔标签 top 差 ≤2px、日期行列显示在左列末位）；`build-page.py` 新增 v1.1.6 契约。版本戳 1.1.6 / versionCode 25。同步提交并推送 GitHub（累计 v1.1.0–v1.1.6 改动合并为一次发版提交）。
+
+## 1.1.5 - 2026-12-26
+
+**平板横屏：账单页改日期在上 + 流水条两列一排；设置页删说明文字 + 独立两列堆叠**
+
+- **账单页**：`body.tab-bill .panel` 去掉左右两列栅格，恢复单列顺序（日历卡 → 日期条 → 流水区）；`.flow-list` 在平板横屏改两列栅格（`repeat(2,minmax(0,1fr))`，gap 6），流水条卡片一排两张，各 454px（1024 宽）。
+- **设置页**：删去原先夹在网格里的浮动说明文字（「支出与收入各有独立分类…」）；平板横屏由脚本按断点输出左右两列 `.set-col` 各自独立堆叠 —— 左列「坚果云服务 / 屏幕方向 / 日期行列显示 / 分类 / 数据」，右列「明暗切换 / 添加账户 / 标签 / 坚果云账号」，右列「标签」上移至「添加账户」下方不再被左列「分类」顶开；其余视口保持单列原序（DOM 顺序与视觉一致）。跨断点（matchMedia change）时设置页自动重排。
+- **风险点**：设置页 DOM 在平板横屏为两列结构，其余视口为单列扁平结构；相关测试选择器（`.bx.cur` / 前五卡）在单列视口仍按原序，无行为变化。
+- **回归**：`test-algorithm` 376/0、`test-amhub` 275/0、`test-apk-page` 62/0；Y1 / Y3 断言改写为 v1.1.5 口径（账单上下 + 两列卡片 / 设置独立两列与删说明文字）；`build-page.py` 新增 v1.1.5 平板契约段。版本戳 1.1.5 / versionCode 24。
+
+## 1.1.4 - 2026-12-26
+
+**总览页三块本年网格：宽屏 12 个月排成一行**
+
+- **12 个月一行**：新增 `@media (min-width:900px)` 覆写 —— `.ov-heat-grid` 改 12 列（`repeat(12,minmax(0,1fr))`），`.ov-cell:nth-child(6n)` 恢复右边线、`:nth-child(12n)` 去末列右边，12 个月单行铺满；平板横屏 1024 下单格 76px、1280 单格 97px、桌面 1440 单格 78px，金额无截断（大额 8–9 字符仍完整）。
+- **分档保留**：基础 6 列 × 2 行（768 平板竖屏等 620–899px）、≤620px 4 列 × 3 行（手机）不变；块头「年份 | 本年X 合计」结构不变。
+- **回归**：`test-algorithm` 376/0、`test-amhub` 275/0、`test-apk-page` 62/0；`build-page.py` 新增 v1.1.4 单行月份契约；`test-amhub.cjs` 新增 Y4（1024×768 总览 12 格单行、单格 76px、无截断）。版本戳 1.1.4 / versionCode 23。
+
+## 1.1.3 - 2026-12-26
+
+**平板横屏：顶栏四键改左侧纵向 Rail；账单 / 资产 / 设置改两列均分**
+
+- **左侧 Rail**（仅 `orientation:landscape` · 宽 768–1366 · 高 600–1024，排除手机横屏与桌面大屏）：`#inkDock` 固定到左侧（`left:8px; top:12px + --sat`），纵向排列、靠上往下（不居中）；栏宽 84、项 68×64、间距 8、圆角 14、图标 24 + 12px 标签，选中淡底块（亮 `--ink-rail-selected-bg:rgba(63,73,173,.11)` / `--ink-rail-selected-ink:#3F49AD`，暗 `rgba(140,150,242,.12)` / `#8C96F2`，按压底 `--ink-rail-press-bg`）；页面左侧让位 96px（84 + 12）、右侧 14px，内容列取消 940 上限。竖屏手机底部 dock、平板竖屏与桌面顶栏药丸行保持不变。
+- **账单页两列均分**：`.panel` 改两列栅格（`auto 1fr` 两行），左列日历卡 + 日期条（日期条紧跟日历底部），右列流水条；两列各 1fr。
+- **资产页两卡并列均分**：顶部三张汇总卡不动；`.asset-list` 内「资产账户 / 信贷账户」两卡各半宽（gap 10）。
+- **设置页两列均分**：`.setpage-body` 卡片栅格两列各 1fr（gap 10），卡片下边距归零由栅格接管。
+- **状态类**：`renderFlow()` 统一维护 `body.tab-overview / tab-bill / tab-asset / tab-set`（设置页不再残留 `tab-asset`）。
+- **回归**：`test-algorithm` 375/0、`test-amhub` 274/0、`test-apk-page` 61/0；V4/V5/V13 与 W4/W6/W8 断言改为平板竖屏 / 横屏双口径；`build-page.py` 新增 v1.1.3 平板契约段。版本戳同步：`build-apk.py` 1.1.3 / versionCode 22；页面 title / `data-version` / `__ver` 一并更新；Linux 壳仍为 1.0.3。
+
+## 1.1.2 - 2026-12-26
+
+**字体改为系统字体方案（与局域网传输中枢「系统字体」同一份栈）；卡片左右宽度端口自其他项目并写入 inkline**
+
+- **系统字体方案**：撤掉 1.1.1 的 4 条内嵌 `@font-face`（Nunito / Outfit 共约 190KB base64），改用与局域网传输中枢「设置 → 字体 → 系统字体」逐字一致的字体栈：`--ink-font-system: system-ui,-apple-system,"Noto Sans CJK SC","Source Han Sans SC","PingFang SC","Microsoft YaHei",sans-serif`、`--ink-font-system-mono: ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans Mono",monospace`；`interface / display / metric` 全部映射到 `var(--ink-font-system)`，`mono` 走 `var(--ink-font-system-mono)`，`tabular-nums` 不变。页面 392KB → 199KB、APK 0.19MB → 0.10MB，零外部请求、零字体下载。
+- **卡片左右宽度**（对齐其他项目 / inkline-design 卡片规格）：全页水平收口由 body 左右各 10px + 各容器再 10px（合计 20px 二次内缩）改为 **body 单层 `--ink-page-x: 12px`**（宽屏仍 18px），`.flow / .cal / .datebar / .setpage / .topbar` 水平内距与边距归零；卡片左右吃满内容列（360 宽屏卡宽由 320 变 336，单卡 100 → 106.7）。卡内距改为 Inkline 卡片规格 **11 / 12 / 12 / 12**（竖屏压缩只压上下，不再压到左右 8px），圆角 14（`--ink-card-radius`），卡距 8（`--ink-card-gap`，宽屏升 10）。品牌标题、日历、日期条、本年网格、资产分组、设置卡、流水条全部与 12px 栅格对齐（品牌左缘由 22px 收到 12px）。
+- **inkline-design 仓库同步**（另仓提交）：`tokens/tokens.css` 新增 `--ink-font-system` / `--ink-font-system-mono` 与 `[data-ink-font="system"]` 整页切换、`--ink-page-x` / `--ink-card-radius` / `--ink-card-pad-top|x|bottom` / `--ink-card-gap` / `--ink-card-max-w` 令牌及 `.ink-page` / `.ink-card` / `.ink-card-stack` 工具类；`tokens/tokens.json` 增加 `typography.schemes` 与 `page` / `card` 段；`docs/04-typography-fonts.md` 增「系统字体方案」专节，`docs/01-foundations.md` / `02-components.md` / `03-patterns.md` / `README.md` / `index.html`（新增整页系统字体预览开关）同步。
+- **回归**：`test-algorithm` 375/0、`test-amhub` 271/0、`test-apk-page` 61/0；`build-page.py` 字体契约改为零 `@font-face` + 系统栈逐字断言，并补「v1.1.2 卡片宽度契约」。版本戳同步：`build-apk.py` 1.1.2 / versionCode 21；页面 title / `data-version` / `__ver` 一并更新；Linux 壳仍为 1.0.3。
+
+## 1.1.1 - 2026-12-26
+
+**换用 Inkline 字体方案（Nunito + Outfit）；标题顶距对齐回测中枢；竖屏总览压紧到整页完整显示**
+
+- **字体方案**：对齐组合收益回测中枢 / 传输中枢 / 账户中枢的 Inkline 字体方案 —— 界面与拉丁字母用 **Nunito**（400/700），数值、金额与标题用 **Outfit**（400/700 + `tabular-nums`），中文回退系统圆体 / 黑体（`sans-serif-rounded` / Noto Sans CJK / PingFang）。四份 TTF 以 base64 内嵌，断网可用、零外部请求；替换旧的 Maple Mono + WenYuan Round（1.9MB woff2），页面体积由 2.12MB 降到 392KB，APK 由 1.49MB 降到 0.19MB。
+- **标题顶距**：状态栏安全区由 `.app` 上移到 `.topbar` 顶内距（`calc(10px + var(--sat))`），`.app` 顶距归零，与回测中枢同一口径（顶栏标题距状态栏只剩 10px + 字形留白，不再叠加两层 10px）；撤掉竖屏顶栏「最小高 46px」兜底，面板起算线随内容收拢。
+- **竖屏总览压紧**（仅 `orientation:portrait` 且 `<560px`，横屏 / 平板 / 桌面不变）：总览 `.flow` 顶距 12→8px、两组三卡间距 8→6px、卡片内距 12→11px、卡片数值上距 5→4px、本年三块块间 10→9px、块头内距 8→7px、月份格行距 2→1px。真机 360×791（状态栏 40 + 手势条 16）实测三块本年网格底到 dock 顶留 35px，整页完整显示；横屏 / 大屏仍沿用原节奏。
+- **回归**：`test-algorithm` 375/0、`test-amhub` 271/0、`test-apk-page` 61/0；`build-page.py` 字体契约改为 4 份内嵌（Outfit / Nunito 各 400+700）与 Nunito/Outfit 令牌断言。版本戳同步：`build-apk.py` 1.1.1 / versionCode 20；页面 title / `data-version` / `__ver` 一并更新；Linux 壳仍为 1.0.3。
+
+## 1.1.0 - 2026-12-26
+
+**竖屏手机改用底部悬浮 Inkline dock；适配系统手势条；设置页新增屏幕方向**
+
+- **竖屏 dock**：仅竖屏手机（`@media (orientation:portrait) and (max-width:559.98px)`）把顶栏四个页签（总览 / 账单 / 资产 / 设置）改为底部悬浮胶囊 dock，顶栏只留品牌（最小高 46px 保持面板起算线）。沿用回测中枢 Inkline 令牌：栏高 48px、内衬 3px、滑块 34px、每格上限 72px、图标 22px、胶囊 999px，离底 8px 居中。选中只由白色（暗色黑）滑块位移表达（`data-sel` 驱动 `--dock-idx`），按键透明底、图标恒定色（亮 `#DFE3EB` 栏 / `#FFFFFF` 滑块 / `#000000` 图标，暗 `#2E2E2E` / `#000000` / `#FFFFFF`），按压图标缩到 0.94。横屏 / 平板 / 桌面（≥560px 或横屏）仍走原来的顶栏药丸页签行。
+- **手势条安全区**：页面首帧同步读取原生 `getSafeArea()` 注入 `--sat` / `--sab`（没有原生壳时回退 `env(safe-area-inset-*)`）。`.sheet` 底部内距改为 `calc(16px + var(--sab))`；竖屏 dock 离底 `8px + var(--sab)`；`.app` 底部留 `68px + --sab`、toast 同步上抬，内容可滚到手势条下方。原生壳 `injectSafeArea()` 只在实测值 > 0 时写入并派发 `resize`。
+- **屏幕方向卡片**：设置页「明暗切换」下新增「屏幕方向」卡（跟随系统 / 竖屏模式 / 横屏模式，带「仅 App 内生效」角标），选择写入 `amhub_v100_orientation`，经原生桥 `AmhubAndroid.setOrientation(mode)` 调 `MainActivity.applyOrientation()`（`SCREEN_ORIENTATION_SENSOR_LANDSCAPE` / `SENSOR_PORTRAIT` / `UNSPECIFIED`）；配置变化后 150ms 重写 viewport 并派发 `resize`。浏览器版仅持久化选择，不改窗口方向。
+- **回归**：`test-algorithm` 375/0、`test-amhub` 271/0、`test-apk-page` 61/0；`build-page.py` 新增 v1.1.0 契约段（竖屏媒体查询 / Inkline 令牌 / 滑块索引 / `--sab` / 方向键与原生桥）。版本戳同步：`build-apk.py` 1.1.0 / versionCode 19；页面 title / `data-version` / `__ver` 一并更新；Linux 壳仍为 1.0.3。
+
 ## 1.0.17 - 2026-12-25
 
 **安全发版：轮换发布签名密钥（旧密钥泄露处置）**

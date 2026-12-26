@@ -31,8 +31,8 @@ APP = HERE / "app"
 
 LABEL = "资产管理中枢"
 PACKAGE = "com.amhub.app"
-VERSION_NAME = "1.0.17"
-VERSION_CODE = 18
+VERSION_NAME = "1.1.6"
+VERSION_CODE = 25
 MIN_SDK = 24
 TARGET_SDK = 34
 
