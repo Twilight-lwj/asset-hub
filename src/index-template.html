@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<title>资产管理中枢 v1.1.7</title>
+<title>资产管理中枢 v1.1.8</title>
 <style>
 /* =====================================================================
    资产管理中枢 · UI 重构样式表
@@ -141,13 +141,15 @@ html[data-theme="dark"] .ico .ic-moon{display:block}
 /* 日格：9 列 × 4 行；有流水＝主色圆点，选中＝主色实心，今天＝主色描边。
    筛选键与日期共用同一个 9 列网格：从 23 日左缘到 27 日右缘（第 5–9 列）均分，
    30 后的第 4 列预留给 31。 */
-/* 日期网格：9 列 × N 行，按「日期行列显示」横向分页；一页一个 .day-page，
-   左右滑动（scroll-snap）切换下一时段。rows=4 时整月正好一页，与旧版布局一致。 */
+/* 日期网格：默认 9 列 × N 行，按「日期行列显示」横向分页；一页一个 .day-page，
+   左右滑动（scroll-snap）切换下一时段。rows=4 时整月正好一页，与旧版布局一致。
+   平板横屏宽度充足，列数放宽到 18（--cal-cols:18）：一页 18×2=36 格，
+   31 天 + 5 个顺延日一页放满，整月一屏不再翻页。 */
 .cal-grid{display:block;margin-top:8px;min-width:0}
 .days{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;
   -webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none}
 .days::-webkit-scrollbar{display:none}
-.day-page{flex:0 0 100%;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px;
+.day-page{flex:0 0 100%;display:grid;grid-template-columns:repeat(var(--cal-cols,9),minmax(0,1fr));gap:2px;
   scroll-snap-align:start;scroll-snap-stop:always;align-content:start}
 /* 分页不再显示底部圆点（二行 / 四行一致） */
 .filter-bar{display:flex;gap:5px;flex:0 0 auto;min-width:0}
@@ -467,6 +469,9 @@ body.tab-overview .flow{padding:12px 0}
 /* 「清空数据」待确认态：警示色 */
 .set-btns .bx.on{background:var(--warn-soft);color:var(--warn);border-color:var(--warn);font-weight:700}
 .set-btns .bx.cur{background:var(--accent-soft);color:var(--accent);border-color:var(--accent);font-weight:700}
+/* v1.1.8：横屏锁定的日期行列键禁用（四行压灰、二行保留选中色略淡，表示锁在 2 行 × 18 列） */
+.set-btns .bx:disabled{opacity:.38;cursor:default;pointer-events:none}
+.set-btns .bx.cur:disabled{opacity:.72}
 /* 恢复来源选择框：两个按钮等宽、加大触控面积 */
 #restoreBtns{flex-wrap:nowrap;margin-bottom:12px}
 #restoreBtns .bx{flex:1;height:28px;font-weight:600}
@@ -1258,6 +1263,9 @@ body.tab-overview .flow{padding:0 0 8px}
   body.tab-bill .flow-list{
     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px!important;align-items:start;padding:0 0 10px!important;
   }
+  /* 横屏宽：日期列 9 → 18（--cal-cols:18，JS calCols() 同步分页口径）；
+     一页 18 列 × 2 行 = 36 格，31 天 + 5 个顺延日整月一页放满，不再横滑翻页；1024 宽单格约 47px */
+  .day-page{--cal-cols:18}
 
   /* ③ 资产页：顶部三张汇总卡不动，下方资产账户 / 信贷账户两卡并列均分 */
   body.tab-asset .flow .asset-list{
@@ -1265,6 +1273,16 @@ body.tab-overview .flow{padding:0 0 8px}
   }
   /* v1.1.7：无账户时 .asset-empty 横跨整行，下方「资产账户 / 信贷账户」两卡仍左右均分对齐 */
   body.tab-asset .flow .asset-list .asset-empty{grid-column:1 / -1}
+  /* 横屏资产页压紧到一屏：汇总卡 / 分组头 / 账户行 / 信贷明细逐档收高度；
+     1024×600（含 28px 状态栏）下 7 个信贷账户整页完整显示，页面无纵向滚动 */
+  body.tab-asset{padding-bottom:10px!important}
+  body.tab-asset .asset-summary .card{padding:8px 10px!important}
+  body.tab-asset .asset-summary .card .lab{font-size:10px!important}
+  body.tab-asset .asset-summary .card .val{font-size:16px!important;margin-top:2px!important}
+  body.tab-asset .flow{padding:6px 0 0!important}
+  body.tab-asset .asset-row{padding:5px 12px!important}
+  body.tab-asset .asset-row.group{padding:4px 12px 3px!important}
+  body.tab-asset .credit-meta{padding:0 12px 4px!important;font-size:.78em!important}
   /* ④ 设置页：左右两列各自独立堆叠（左：坚果云/屏幕/日期行列/分类/数据；右：明暗/添加/标签/账号） */
   body.tab-set .setpage-body{display:flex;flex-direction:row;gap:10px;align-items:flex-start}
   body.tab-set .setpage-body .set-col{display:flex;flex-direction:column;gap:10px;flex:1 1 0;min-width:0}
@@ -1306,7 +1324,7 @@ try {
 </script>
 </head>
 <body>
-<div class="app" data-app="资产管理中枢" data-version="1.1.7">
+<div class="app" data-app="资产管理中枢" data-version="1.1.8">
   <!-- v5：dock 移至顶栏（同账号管理中枢）：图标 | 资产管理中枢 | 总览 | 账单 | 资产 | 设置 -->
   <header class="topbar">
     <div class="brand"><b>资产管理中枢</b></div>
@@ -1704,18 +1722,27 @@ function renderHead(){
 }
 
 /* 日期行列：只提供 2 行 / 4 行两种（一行太挤、三行不上不下，已从设置里移除），
-   存在 DB.settings.calRows（沿用 acctHl 的既有约定），默认 4 行＝整月一屏。
+   存在 DB.settings.calRows（沿用 acctHl 的既有约定），默认 4 行＝竖屏整月一屏。
+   v1.1.8：平板横屏锁定 2 行 × 18 列（一页 36 格整月放满），不看设置值、也不接受切换；
+   设置页的按键在横屏禁用并标「横屏固定 2 行 18 列」，转回竖屏 / 手机恢复用户选择。
    老数据里存过 1 或 3 的一律归到 4，避免出现设置里没有的档位。 */
 function calRowsOf(){
+  if(isTabletLandscape()) return 2;
   const n = DB.settings && Number(DB.settings.calRows);
   return n === 2 ? 2 : 4;
 }
 function setCalRows(n){
+  if(isTabletLandscape()) return;   /* 横屏已锁定 2 行 × 18 列，不接受切换、不写设置 */
   if(!DB.settings || typeof DB.settings !== 'object') DB.settings = {};
   DB.settings.calRows = n === 2 ? 2 : 4;
   persistDB();
   renderSettings();     /* 刷新「日期行列显示」卡里的选中态 */
   renderDays();
+}
+/* 日期列数：手机 / 竖屏 9 列；平板横屏加宽到 18 列（与 CSS .day-page{--cal-cols:18} 同一断点）。
+   18 列 × 2 行 = 36 格，31 天 + 5 个顺延日恰好一页放满，横屏下整月一屏显示不再翻页。 */
+function calCols(){
+  return isTabletLandscape() ? 18 : 9;
 }
 function renderDays(){
   const total = daysInMonth(S.month);
@@ -1735,9 +1762,10 @@ function renderDays(){
     html += '<button class="' + cls.join(' ') + '" data-day="' + d + '"'
           + ' title="' + iso + (withData.has(d) ? '（有流水）' : '') + (withLack.has(d) ? '（有未填写完整账户的流水）' : '') + '">' + d + '</button>';
   }
-  /* 月末后面直接接下一个月的日期，把 9 列的最后一行填满，不再留空格：
-     31 天补 5 个（1–5）、30 天补 6 个、28 天补 8 个；点这些日期直接跳到下月那天。 */
-  const fill = Math.ceil(total / 9) * 9 - total;
+  /* 月末后面直接接下一个月的日期，把最后一列填满，不再留空格：
+     31 天补 5 个（1–5）、30 天补 6 个、28 天补 8 个（9 列 / 18 列结果相同）；点这些日期直接跳到下月那天。 */
+  const cols = calCols();
+  const fill = Math.ceil(total / cols) * cols - total;
   const ym = S.month.split('-').map(Number);
   const nextMonth = ym[1] === 12 ? (ym[0] + 1) + '-01' : ym[0] + '-' + pad2(ym[1] + 1);
   for(let d = 1; d <= fill; d++){
@@ -1747,10 +1775,10 @@ function renderDays(){
     html += '<button class="day next' + (d === 1 ? ' b1' : '') + (on ? ' sel' : '') + '" data-jump="' + iso
           + '" title="' + iso + '（下月）">' + d + '</button>';
   }
-  /* 按「日期行列显示」切成若干时段：每页 9 列 × rows 行，一页放不下就横向分页。
-     rows=4 → 36 格一页放满，行为与旧版完全一致；rows=1/2/3 → 每页 9/18/27 格，
-     左右滑动（或点底部圆点）切换下一时段，整月日期始终都在 DOM 里。 */
-  const per = calRowsOf() * 9;
+  /* 按「日期行列显示」切成若干时段：每页 cols 列 × rows 行，一页放不下就横向分页。
+     竖屏 cols=9：rows=4 → 36 格一页放满；rows=2 → 每页 18 格，左右滑动切换时段。
+     横屏 cols=18：rows=2/4 均为 36 格一页，整月一页显示、无需滑动。 */
+  const per = calRowsOf() * cols;
   const cells = [];
   html.replace(/<button[\s\S]*?<\/button>/g, m => { cells.push(m); return m; });
   const pages = Math.max(1, Math.ceil(cells.length / per));
@@ -1778,7 +1806,7 @@ function syncDaysScroll(){
   const box = $('days');
   if(!box || !box.clientWidth) return;
   const pages = box.querySelectorAll('.day-page').length || 1;
-  const per = calRowsOf() * 9;
+  const per = calRowsOf() * calCols();
   /* 顺延日临时选中态：选中日已经不在本月，页码按进入该状态时的那一页固定住，不跟着日期走 */
   const byPeek = S.peek && typeof S.peekPage === 'number';
   const idx = byPeek
@@ -2591,7 +2619,7 @@ function dataForSync(){
   const o = JSON.parse(JSON.stringify(DB));
   if(o.settings){ delete o.settings.backup; delete o.settings.nutstore; }
   delete o.nutstore;
-  o.__app = '资产管理中枢'; o.__ver = 'v1.1.7'; o.__exportedAt = new Date().toISOString();
+  o.__app = '资产管理中枢'; o.__ver = 'v1.1.8'; o.__exportedAt = new Date().toISOString();
   return o;
 }
 /* v1.1.5（v1.1.6 起仅供设置页手动导出）：quiet=true 时静默返回结果名；
@@ -3044,8 +3072,11 @@ function renderSettings(){
     + '<button class="bx" data-set="acct-asset">资产账户</button>'
     + '<button class="bx" data-set="acct-credit">信贷账户</button>'
     + '</div>');
-  cards[5] = sec('<h3>日期行列显示</h3><div class="set-btns">'
-    + [2,4].map(n => '<button class="bx' + (calRowsOf() === n ? ' cur' : '') + '" data-set="rows' + n + '">' + (n === 2 ? '二行' : '四行') + '</button>').join('')
+  /* v1.1.8：平板横屏锁定 2 行 × 18 列 —— 两键禁用并标徽标，二行高亮表示当前锁定档 */
+  const calLock = isTabletLandscape();
+  cards[5] = sec('<h3>日期行列显示' + (calLock ? '<span class="set-badge">横屏固定 2 行 18 列</span>' : '') + '</h3><div class="set-btns">'
+    + [2,4].map(n => '<button class="bx' + (calRowsOf() === n ? ' cur' : '') + '"'
+        + (calLock ? ' disabled' : '') + ' data-set="rows' + n + '">' + (n === 2 ? '二行' : '四行') + '</button>').join('')
     + '</div>');
   let ord = 6;
   for(const s2 of SET_SECTIONS){
@@ -3093,7 +3124,11 @@ function renderSettings(){
 /* 跨板式断点（平板横屏 ↔ 其他）时重排设置页 DOM，保证列归属与焦点顺序一致 */
 try {
   const _mqSet = window.matchMedia(TABLET_LANDSCAPE_QUERY);
-  const _onSetMq = () => { if(S.tab === 'settings') renderSettings(); };
+  const _onSetMq = () => {
+    if(S.tab === 'settings') renderSettings();
+    /* 日期列数 9 ↔ 18 也随之切换：重排日期分页（一页 36 格 / 18 格 × N 页） */
+    renderDays();
+  };
   if(_mqSet.addEventListener) _mqSet.addEventListener('change', _onSetMq);
   else if(_mqSet.addListener) _mqSet.addListener(_onSetMq);
 } catch(e){}

@@ -24,7 +24,7 @@ GUARD = pathlib.Path(os.environ['AMHUB_LEAK_GUARD']) if os.environ.get('AMHUB_LE
 
 TYPES = ['expense', 'income', 'transfer', 'repay', 'reimburse']
 EMPTY = {
-    'version': '1.1.7',
+    'version': '1.1.8',
     'accounts': [],
     'categories': {k: [] for k in TYPES},
     'tags': {k: [] for k in TYPES},
@@ -54,7 +54,7 @@ assert not re.search(r'[0-9A-Za-z._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', final), 
 # 内置账单与资产已清除
 assert '"accounts":[]' in final and '"tx":[]' in final, '空骨架未生效'
 assert '便利店' not in final and 't13tibezl' not in final, '内置业务数据残留'
-assert 'data-version="1.1.7"' in final and '<title>资产管理中枢 v1.1.7</title>' in final
+assert 'data-version="1.1.8"' in final and '<title>资产管理中枢 v1.1.8</title>' in final
 # =====================================================================
 # 静态契约：分两类 ——
 #   ① 行为 / 数据契约（JS 函数、键名、事件绑定、原生桥、select 命中层等）逐条沿用；
@@ -643,7 +643,7 @@ assert '.setpage .fitem input:focus,.setpage .fitem select:focus{border-color:va
 assert '.set-sec .set-btns:last-child{margin-bottom:0}' in final, '设置卡片末行按钮仍留空尾巴'
 # ⑦ 日期分页：9 列 × 2/4 行，scroll-snap 横滑；不再有页码圆点
 assert '.days{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;' in final, '日期区未改为横向分页轨道'
-assert '.day-page{flex:0 0 100%;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));' in final, '分页容器不是 9 列网格'
+assert '.day-page{flex:0 0 100%;display:grid;grid-template-columns:repeat(var(--cal-cols,9),minmax(0,1fr));' in final, '分页容器不是 cols 列网格（默认 9 / 横屏 --cal-cols:18）'
 assert 'day-dots' not in final and 'dayDots' not in final and 'syncDayDots' not in final, \
     'v1.1.3 已去掉分页圆点（二行与四行一致），不得残留 DOM / CSS / 函数'
 assert '.days{display:contents}' not in final, '旧的 display:contents 网格写法仍有残留'
@@ -800,6 +800,32 @@ assert '.asset-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)
 assert 'body.tab-asset .flow .asset-list .asset-empty{grid-column:1 / -1}' in final, \
     'v1.1.7 平板横屏资产页无账户时 .asset-empty 未横跨两列（会把分组卡挤成错位）'
 print('  [PASS] v1.1.7 首卡顶距统一契约（总览 / 资产 = 账单页同 0 顶距）+ 无账户资产页空态横跨两列')
+
+# ---- 横屏适配：资产页压紧到一屏不滚动 + 账单页日期列 9 → 18 ----
+assert '.day-page{--cal-cols:18}' in final and \
+       'grid-template-columns:repeat(var(--cal-cols,9),minmax(0,1fr))' in final, \
+    '横屏日期列数未放宽到 18（--cal-cols:18）'
+assert 'function calCols(){\n  return isTabletLandscape() ? 18 : 9;\n}' in final and \
+       'const per = calRowsOf() * cols;' in final and \
+       'const per = calRowsOf() * calCols();' in final and \
+       'const fill = Math.ceil(total / cols) * cols - total;' in final, \
+    '日期分页 JS 未跟随列数（calCols 9/18）'
+assert 'renderDays();\n  };\n  if(_mqSet.addEventListener)' in final, \
+    '跨平板横屏断点时日期未按新列数重排'
+assert 'body.tab-asset .flow{padding:6px 0 0!important}' in final and \
+       'body.tab-asset .asset-row{padding:5px 12px!important}' in final and \
+       'body.tab-asset .credit-meta{padding:0 12px 4px!important;font-size:.78em!important}' in final and \
+       'body.tab-asset .asset-summary .card{padding:8px 10px!important}' in final, \
+    '横屏资产页压紧规则缺失（1024×600 含状态栏时一屏显示不滚动）'
+# v1.1.8：横屏锁定日期行列 2 行 × 18 列（不看设置值、不接受切换，设置页两键禁用 + 徽标）
+assert 'function calRowsOf(){\n  if(isTabletLandscape()) return 2;' in final and \
+       'if(isTabletLandscape()) return;   /* 横屏已锁定 2 行 × 18 列，不接受切换、不写设置 */' in final, \
+    '横屏日期行列未锁定 2 行（calRowsOf 未恒返 2 / setCalRows 未拦截）'
+assert '.set-btns .bx:disabled{opacity:.38;cursor:default;pointer-events:none}' in final and \
+       '.set-btns .bx.cur:disabled{opacity:.72}' in final and \
+       '横屏固定 2 行 18 列' in final and "calLock ? ' disabled' : ''" in final, \
+    '横屏设置页日期行列键未禁用锁定（缺 disabled / 徽标 / 压灰样式）'
+print('  [PASS] 横屏适配契约（资产页压紧到一屏无滚动 / 账单日期锁定 2 行 18 列一页整月）')
 
 print('  [PASS] UI 重构契约（设计令牌 / 悬浮 dock / bottom sheet / 类型徽标 / 宽屏侧栏 / 顶栏五格 / 资产页隐藏合计）')
 

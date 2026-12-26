@@ -335,6 +335,26 @@ ok('v1.1.7 首卡顶距统一账单页口径（asset-summary 顶距 0 / 总览 f
    && html.includes('body.tab-overview .flow{padding:0 0 8px}')
    && html.includes('body.tab-asset .flow .asset-list .asset-empty{grid-column:1 / -1}')
    && !html.includes('gap:var(--ink-card-gap,8px);padding:10px 0 0}'))
+ok('v1.1.8 横屏适配：账单日期列 9 → 18（--cal-cols 变量 + JS calCols 9/18，分页与顺延日填格跟随列数）',
+   html.includes('.day-page{flex:0 0 100%;display:grid;grid-template-columns:repeat(var(--cal-cols,9),minmax(0,1fr));')
+   && html.includes('.day-page{--cal-cols:18}')
+   && html.includes('function calCols(){\n  return isTabletLandscape() ? 18 : 9;\n}')
+   && html.includes('const per = calRowsOf() * cols;')
+   && html.includes('const per = calRowsOf() * calCols();')
+   && html.includes('const fill = Math.ceil(total / cols) * cols - total;'))
+ok('v1.1.8 横屏锁定日期行列 2 行 × 18 列（calRowsOf 横屏恒 2 / setCalRows 拦截不写盘 / 设置键禁用 + 徽标）',
+   html.includes('function calRowsOf(){\n  if(isTabletLandscape()) return 2;')
+   && html.includes('if(isTabletLandscape()) return;   /* 横屏已锁定 2 行 × 18 列，不接受切换、不写设置 */')
+   && html.includes('.set-btns .bx:disabled{opacity:.38;cursor:default;pointer-events:none}')
+   && html.includes('.set-btns .bx.cur:disabled{opacity:.72}')
+   && html.includes("calLock ? ' disabled' : ''")
+   && html.includes("'<h3>日期行列显示' + (calLock ? '<span class=\"set-badge\">横屏固定 2 行 18 列</span>' : '') + '</h3>"))
+ok('v1.1.8 横屏资产页压紧到一屏：汇总卡 8px / 账户行 5px / 信贷明细 4px + .78em（1024×600 含状态栏无滚动）',
+   html.includes('body.tab-asset .asset-summary .card{padding:8px 10px!important}')
+   && html.includes('body.tab-asset .flow{padding:6px 0 0!important}')
+   && html.includes('body.tab-asset .asset-row{padding:5px 12px!important}')
+   && html.includes('body.tab-asset .asset-row.group{padding:4px 12px 3px!important}')
+   && html.includes('body.tab-asset .credit-meta{padding:0 12px 4px!important;font-size:.78em!important}'))
 ok('UI重构 输入框与选项命中层共用 --ctl-h（不会点击错位）', /\.fitem input,\.fitem select\{[^}]*height:var\(--ctl-h\)/.test(html) && html.includes('.sel-hit{position:absolute;left:0;right:0;bottom:0;height:var(--ctl-h)'))
 
 // ---- v1.2.2：手机端上移；v1.2.3：再上移 5.33px（静态契约 4 条） ----

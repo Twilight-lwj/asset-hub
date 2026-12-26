@@ -1687,7 +1687,7 @@ const SET_HELPERS = () => {
       const rows = [...document.querySelectorAll('.flow-list .flow-row')].slice(0,4).map(e=>{const r=e.getBoundingClientRect();return {x:+r.left.toFixed(1),y:+r.top.toFixed(1),w:+r.width.toFixed(1)}});
       const cols = [...document.querySelectorAll('#settingsBody .set-col')].map(c=>({
         col:c.dataset.col,
-        secs:[...c.querySelectorAll('.set-sec')].map(e=>{const r=e.getBoundingClientRect();return {h:(e.querySelector('h3')||{}).textContent.trim().replace(/仅 App 内生效/,''),x:+r.left.toFixed(1),y:+r.top.toFixed(1),w:+r.width.toFixed(1)}})
+        secs:[...c.querySelectorAll('.set-sec')].map(e=>{const r=e.getBoundingClientRect();return {h:(e.querySelector('h3')||{}).textContent.trim().replace(/仅 App 内生效/,'').replace(/横屏固定 2 行 18 列/,''),x:+r.left.toFixed(1),y:+r.top.toFixed(1),w:+r.width.toFixed(1)}})
       }));
       return { tab:document.body.className, cal:R('.cal'), datebar:R('.datebar'), flow:R('#flow'),
         flowDisp:document.querySelector('.flow-list') ? getComputedStyle(document.querySelector('.flow-list')).display : null,
@@ -1789,6 +1789,137 @@ const SET_HELPERS = () => {
   await wait(200);
   await wp.evaluate(() => { document.getElementById('tabAsset').click(); });
   await wait(200);
+
+  /* ===== ZC) v1.1.8 横屏：资产页压紧到一屏不滚动 + 账单页日期列 9 → 18（1024×600 + 状态栏 28） ===== */
+  await wp.setViewport({width:1024, height:600, deviceScaleFactor:1});
+  await wait(280);
+  await wp.evaluate(() => {
+    window.__bak2 = {accounts: DB.accounts, calRows: DB.settings && DB.settings.calRows};
+    const mk = [];
+    ['招商银行储蓄卡','微信零钱','支付宝余额宝','交通银行借记卡','现金','京东小金库']
+      .forEach((n, i) => mk.push({id:'ta' + i, name:n, kind:'asset', opening:1000 * (i + 1), limit:0}));
+    ['中国银行信用卡','农业银行信用卡','工商银行信用卡','建设银行信用卡','宁波银行信用卡','浦发银行信用卡','中信银行信用卡']
+      .forEach((n, i) => mk.push({id:'tc' + i, name:n, kind:'credit', opening:0, limit:i === 0 ? 0 : i * 2000}));
+    DB.accounts = mk;
+    if(!DB.settings || typeof DB.settings !== 'object') DB.settings = {};
+    DB.settings.calRows = 4;   /* 竖屏偏好四行：横屏锁定后仍应强制 2 行 × 18 列 */
+    document.documentElement.style.setProperty('--sat', '28px');
+    document.getElementById('tabAsset').click();
+    window.scrollTo(0, 0);
+  });
+  await wait(300);
+  const zcAsset = await wp.evaluate(() => {
+    const R = e => { const r = e.getBoundingClientRect(); return {x:+r.left.toFixed(1), y:+r.top.toFixed(1), w:+r.width.toFixed(1), h:+r.height.toFixed(1), b:+r.bottom.toFixed(1)}; };
+    const items = [...document.querySelectorAll('#flow .asset-item')];
+    const groups = [...document.querySelectorAll('#flow .asset-group')].map(R);
+    const meta = items[items.length - 1] && items[items.length - 1].querySelector('.credit-meta');
+    return {vh:innerHeight, docH:document.documentElement.scrollHeight,
+      scrollable:document.documentElement.scrollHeight > innerHeight,
+      items:items.length, over:items.filter(e => R(e).b > innerHeight).length,
+      lastBottom:items.length ? R(items[items.length - 1]).b : null,
+      groups, sum:R(document.querySelector('#assetSummary .card')),
+      rowH:items.length ? R(items[0].querySelector('.asset-row')).h : null,
+      metaFont:meta ? +(parseFloat(getComputedStyle(meta).fontSize) / parseFloat(getComputedStyle(meta.parentElement).fontSize)).toFixed(3) : null};
+  });
+  ok('ZC1 v1.1.8 横屏资产页（1024×600 + 状态栏 28，6 资产 + 7 信贷）：整页一屏显示不滚动，末条完整落在屏内，两卡仍左右均分',
+     zcAsset.vh === 600 && !zcAsset.scrollable && zcAsset.docH <= 600
+     && zcAsset.items === 13 && zcAsset.over === 0 && zcAsset.lastBottom <= 600
+     && Math.abs(zcAsset.groups[0].w - 452) < 1 && Math.abs(zcAsset.groups[1].w - 452) < 1
+     && Math.abs(zcAsset.groups[0].y - zcAsset.groups[1].y) < 1, zcAsset);
+  ok('ZC2 v1.1.8 横屏资产页压紧档生效：汇总卡高 ≤56（8px 内距）/ 账户行高 ≤30（5px 内距）/ 信贷明细 .78em',
+     zcAsset.sum.h <= 56 && zcAsset.rowH <= 30 && Math.abs(zcAsset.metaFont - 0.78) < 0.01,
+     {sum:zcAsset.sum, rowH:zcAsset.rowH, metaFont:zcAsset.metaFont});
+
+  await wp.evaluate(() => { document.getElementById('tabBill').click(); window.scrollTo(0, 0); });
+  await wait(280);
+  const zcBill = await wp.evaluate(() => {
+    const days = document.getElementById('days');
+    const pages = [...days.querySelectorAll('.day-page')];
+    const cells = pages[0] ? [...pages[0].children] : [];
+    const rowTops = new Set(cells.map(c => Math.round(c.getBoundingClientRect().top)));
+    const dr = days.getBoundingClientRect();
+    const lr = cells.length ? cells[cells.length - 1].getBoundingClientRect() : null;
+    return {pref:DB.settings.calRows, rowsOf:calRowsOf(), pages:pages.length, n:cells.length, rows:rowTops.size,
+      cols:getComputedStyle(pages[0]).gridTemplateColumns.split(' ').length,
+      cellW:cells.length ? +cells[0].getBoundingClientRect().width.toFixed(1) : null,
+      daysRight:+dr.right.toFixed(1), lastRight:lr ? +lr.right.toFixed(1) : null,
+      scrollW:days.scrollWidth, clientW:days.clientWidth,
+      texts:cells.map(c => c.textContent).join(','),
+      sel:!!(pages[0] && pages[0].querySelector('.day.sel')),
+      docH:document.documentElement.scrollHeight, vh:innerHeight};
+  });
+  ok('ZC3 v1.1.8 横屏账单页日期锁定 2 行 × 18 列（偏好四行也强制二行）：一页 36 格（1–31 + 下月 1–5）两行排满，整月一屏不翻页，单格约 47px 无溢出',
+     zcBill.pref === 4 && zcBill.rowsOf === 2
+     && zcBill.pages === 1 && zcBill.n === 36 && zcBill.rows === 2 && zcBill.cols === 18
+     && Math.abs(zcBill.cellW - 47.4) < 1 && zcBill.lastRight <= zcBill.daysRight + 1
+     && zcBill.scrollW === zcBill.clientW && zcBill.sel && zcBill.docH <= zcBill.vh, zcBill);
+  /* v1.1.8 锁定：横屏下偏好改回 2 再调 setCalRows(4)，不写设置、不换档 */
+  await wp.evaluate(() => { DB.settings.calRows = 2; setCalRows(4); });
+  await wait(220);
+  const zcBill4 = await wp.evaluate(() => {
+    const days = document.getElementById('days');
+    const pages = [...days.querySelectorAll('.day-page')];
+    const cells = pages[0] ? [...pages[0].children] : [];
+    return {pref:DB.settings.calRows, rowsOf:calRowsOf(), pages:pages.length, n:cells.length,
+      cols:getComputedStyle(pages[0]).gridTemplateColumns.split(' ').length,
+      rows:new Set(cells.map(c => Math.round(c.getBoundingClientRect().top))).size,
+      scrollW:days.scrollWidth, clientW:days.clientWidth};
+  });
+  ok('ZC4 v1.1.8 横屏锁定：setCalRows(4) 被拦截（不改写 DB.settings.calRows，仍 2 行 × 18 列一页 36 格）',
+     zcBill4.pref === 2 && zcBill4.rowsOf === 2
+     && zcBill4.pages === 1 && zcBill4.n === 36 && zcBill4.cols === 18 && zcBill4.rows === 2
+     && zcBill4.scrollW === zcBill4.clientW, zcBill4);
+  await wp.setViewport({width:768, height:1024, deviceScaleFactor:1});
+  await wait(340);
+  const zcPortrait = await wp.evaluate(() => {
+    const days = document.getElementById('days');
+    const pages = [...days.querySelectorAll('.day-page')];
+    const cells = pages[0] ? [...pages[0].children] : [];
+    return {rowsOf:calRowsOf(), pages:pages.length, n:cells.length,
+      cols:getComputedStyle(pages[0]).gridTemplateColumns.split(' ').length};
+  });
+  ok('ZC5 v1.1.8 竖屏 / 平板竖屏解除锁定恢复用户档位（二行 → 9 列分页 2 页 × 18 格），横屏放宽不影响窄屏与手机',
+     zcPortrait.rowsOf === 2 && zcPortrait.pages === 2 && zcPortrait.n === 18 && zcPortrait.cols === 9, zcPortrait);
+  await wp.evaluate(() => {
+    if(window.__bak2){
+      DB.accounts = window.__bak2.accounts;
+      if(DB.settings) DB.settings.calRows = window.__bak2.calRows;
+      delete window.__bak2;
+    }
+    document.documentElement.style.removeProperty('--sat');
+    renderAll();
+  });
+  await wp.setViewport({width:1024, height:768, deviceScaleFactor:1});
+  await wait(300);
+  /* v1.1.8：横屏设置页「日期行列显示」两键禁用锁定（二行高亮 / 四行压灰），标题标「横屏固定 2 行 18 列」 */
+  await wp.evaluate(() => { document.getElementById('tabSet').click(); window.scrollTo(0, 0); });
+  await wait(260);
+  const zcLock = await wp.evaluate(() => {
+    const sec = [...document.querySelectorAll('#settingsBody .set-sec')].find(s => s.querySelector('h3') && /日期行列显示/.test(s.querySelector('h3').textContent));
+    const btns = sec ? [...sec.querySelectorAll('.bx')] : [];
+    return {title:sec ? sec.querySelector('h3').textContent.trim() : null,
+      ids:btns.map(b => b.dataset.set), dis:btns.map(b => b.disabled), cur:btns.map(b => b.classList.contains('cur')),
+      ops:btns.map(b => +getComputedStyle(b).opacity), badge:sec ? /横屏固定 2 行 18 列/.test(sec.querySelector('h3').textContent) : false};
+  });
+  ok('ZC6 v1.1.8 横屏设置页：日期行列显示两键禁用（二行选中 / 四行压灰），标题徽标「横屏固定 2 行 18 列」',
+     zcLock.title === '日期行列显示横屏固定 2 行 18 列'
+     && JSON.stringify(zcLock.ids) === JSON.stringify(['rows2','rows4'])
+     && zcLock.dis.length === 2 && zcLock.dis.every(Boolean)
+     && zcLock.cur[0] === true && zcLock.cur[1] === false
+     && zcLock.ops[0] > zcLock.ops[1] && zcLock.badge, zcLock);
+  await wp.setViewport({width:768, height:1024, deviceScaleFactor:1});
+  await wait(340);
+  const zcUnlock = await wp.evaluate(() => {
+    const sec = [...document.querySelectorAll('#settingsBody .set-sec')].find(s => s.querySelector('h3') && /日期行列显示/.test(s.querySelector('h3').textContent));
+    const btns = sec ? [...sec.querySelectorAll('.bx')] : [];
+    return {title:sec ? sec.querySelector('h3').textContent.trim() : null,
+      dis:btns.map(b => b.disabled), ops:btns.map(b => +getComputedStyle(b).opacity)};
+  });
+  ok('ZC7 v1.1.8 转回竖屏后设置页日期行列键恢复可用、横屏徽标消失',
+     zcUnlock.title === '日期行列显示' && zcUnlock.dis.length === 2 && zcUnlock.dis.every(d => d === false)
+     && zcUnlock.ops.every(o => o === 1), zcUnlock);
+  await wp.evaluate(() => { document.getElementById('tabBill').click(); window.scrollTo(0, 0); });
+  await wait(220);
 
   /* ===== X) v1.2.5：平板竖屏贴顶 + 弹层垂直居中（真实 DOM） ===== */
   await wp.setViewport({width:768, height:1024, deviceScaleFactor:1});
